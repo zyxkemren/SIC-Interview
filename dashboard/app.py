@@ -1,22 +1,22 @@
 """Dashboard monitoring Interview Mirror (SIC Batch 8).
-
+ 
 Data dibaca langsung dari Upstash Redis yang sama dengan server:
   tele:last       data terbaru dari ESP32-S3
   tele:log        riwayat telemetri (terbaru di depan)
   results:index   id hasil sesi online, result:<id> isinya
   offline:log     ringkasan sesi offline
 """
-
+ 
 import json
 import math
 import random
 import time
 from datetime import datetime, timedelta, timezone
-
+ 
 import pandas as pd
 import requests
 import streamlit as st
-
+ 
 WIB = timezone(timedelta(hours=7))
 ONLINE_SEC = 40          # data lebih tua dari ini = alat dianggap offline
 GAZE_ORDER = ["natap", "lirik", "nunduk", "tidak_ada", "ragu", "cahaya_kurang"]
@@ -27,10 +27,10 @@ STATE_TEXT = {
     "foto": "Foto", "tunggu_server": "Menghubungi server", "offline": "Mode offline", "tanya": "Ratih bertanya",
     "jawab": "User menjawab", "ulang": "Pertanyaan diulang", "proses": "AI memproses", "hasil": "Hasil sesi",
 }
-
+ 
 st.set_page_config(page_title="Interview Mirror", page_icon="🪞", layout="wide")
-
-
+ 
+ 
 # ---------- data ----------
 def redis(*cmd):
     url = st.secrets["UPSTASH_REDIS_REST_URL"]
@@ -41,8 +41,8 @@ def redis(*cmd):
     if "error" in data:
         raise RuntimeError(data["error"])
     return data["result"]
-
-
+ 
+ 
 def parse(rows):
     out = []
     for r in rows or []:
@@ -51,22 +51,22 @@ def parse(rows):
         except (TypeError, ValueError):
             pass
     return out
-
-
+ 
+ 
 @st.cache_data(ttl=2, show_spinner=False)
 def load_live(n=1500):
     last = redis("GET", "tele:last")
     return (json.loads(last) if last else None), parse(redis("LRANGE", "tele:log", "0", str(n - 1)))
-
-
+ 
+ 
 @st.cache_data(ttl=20, show_spinner=False)
 def load_history(n=50):
     ids = redis("LRANGE", "results:index", "0", str(n - 1)) or []
     results = parse(redis("MGET", *[f"result:{i}" for i in ids])) if ids else []
     offline = parse(redis("LRANGE", "offline:log", "0", str(n - 1)))
     return results, offline
-
-
+ 
+ 
 def sim_rows(n=240):
     """Data buatan untuk demo tanpa alat. Ditandai jelas di layar, gak pernah dicampur data asli."""
     now = time.time() * 1000
@@ -85,8 +85,8 @@ def sim_rows(n=240):
         })
     rows.reverse()
     return rows[0], rows
-
-
+ 
+ 
 def sim_history():
     rng = random.Random(7)
     base = datetime.now(WIB)
@@ -101,12 +101,12 @@ def sim_history():
             "turns": [0] * rng.randint(3, 6), "ml": {"gaze": {"natap": eye, "lirik": 100 - eye - 5, "nunduk": 5, "none": 0}},
         })
     return res, []
-
-
+ 
+ 
 def to_wib(ms):
     return datetime.fromtimestamp(ms / 1000, WIB)
-
-
+ 
+ 
 # ---------- tampilan ----------
 with st.sidebar:
     st.header("Pengaturan")
@@ -114,12 +114,12 @@ with st.sidebar:
     refresh = st.select_slider("Refresh tiap (detik)", [2, 3, 5, 10], value=3)
     window_min = st.select_slider("Rentang grafik (menit)", [5, 10, 30, 60, 180], value=10)
     st.caption("Sumber: ESP32-S3 → server Vercel → Upstash Redis → dashboard ini.")
-
+ 
 st.title("Interview Mirror · Monitoring")
 if sim:
     st.warning("MODE SIMULASI: semua angka di bawah adalah data buatan, bukan dari sensor.", icon="⚠️")
-
-
+ 
+ 
 @st.fragment(run_every=refresh)
 def live():
     try:
@@ -130,26 +130,27 @@ def live():
     if not last:
         st.info("Belum ada data dari alat. Nyalakan cermin (butuh WiFi) atau aktifkan mode simulasi.")
         return
-
+ 
     age = time.time() - last["ts"] / 1000
     online = age < ONLINE_SEC
     gaze = last.get("gaze") or "-"
     led = last.get("led", "off")
-
+ 
     st.subheader("Status alat")
     c = st.columns(5)
     c[0].metric("Koneksi", "Online" if online else "Offline", f"data {int(age)} dtk lalu", delta_color="off")
     c[1].metric("Layar", STATE_TEXT.get(last.get("state"), last.get("state", "-")))
     c[2].metric("Kamera", "Terhubung" if last.get("cam", True) else "Terputus")
     c[3].metric("Pertanyaan ke", last.get("question") or "-")
-    sec = int(last.get("elapsedMs", 0) / 1000)
+    sec = int((last.get("elapsedMs") or 0) / 1000)
     c[4].metric("Durasi sesi", f"{sec // 60}:{sec % 60:02d}" if last.get("sessionId") else "-")
-
+ 
     st.subheader("Prediksi model & aktuator")
     c = st.columns([1, 1, 1, 2])
     c[0].metric("Arah pandang (model ML)", gaze)
-    c[1].metric("Confidence", f"{last.get('conf', 0)}%")
-    c[1].progress(min(max(int(last.get("conf", 0)), 0), 100) / 100)
+    conf = int(last.get("conf") or 0)
+    c[1].metric("Confidence", f"{conf}%")
+    c[1].progress(min(max(conf, 0), 100) / 100)
     c[2].markdown(
         f"<div style='font-size:.875rem;opacity:.7'>LED WS2812 (aktuator)</div>"
         f"<div style='display:flex;align-items:center;gap:10px;margin-top:6px'>"
@@ -159,18 +160,26 @@ def live():
     )
     eye = last.get("eyeContactPct")
     c[3].metric("Kontak mata sesi ini", f"{eye}%" if isinstance(eye, (int, float)) else "-")
-
+ 
     df = pd.DataFrame(rows)
     if df.empty:
         return
+    # data lama / tes manual bisa gak punya semua kolom
+    for col, val in {"sessionId": "", "state": "", "gaze": "-", "conf": 0, "led": "off",
+                     "eyeContactPct": None, "question": 0}.items():
+        if col not in df:
+            df[col] = val
+    df["sessionId"] = df["sessionId"].fillna("").astype(str)
+    df["gaze"] = df["gaze"].fillna("-")
+    df["eyeContactPct"] = pd.to_numeric(df["eyeContactPct"], errors="coerce")
     df["waktu"] = pd.to_datetime(df["ts"], unit="ms", utc=True).dt.tz_convert("Asia/Jakarta")
     df = df[df["waktu"] >= df["waktu"].max() - pd.Timedelta(minutes=window_min)].sort_values("waktu")
-
+ 
     st.subheader(f"Grafik {window_min} menit terakhir")
     g1, g2 = st.columns(2)
     with g1:
         st.caption("Kontak mata (%) selama sesi")
-        eye_df = df[df["sessionId"].astype(str) != ""].dropna(subset=["eyeContactPct"])
+        eye_df = df[df["sessionId"] != ""].dropna(subset=["eyeContactPct"])
         if eye_df.empty:
             st.caption("Belum ada sesi di rentang ini.")
         else:
@@ -180,15 +189,15 @@ def live():
         counts = df["gaze"].value_counts()
         counts = counts.reindex([g for g in GAZE_ORDER if g in counts.index] + [g for g in counts.index if g not in GAZE_ORDER])
         st.bar_chart(counts, height=240, y_label="jumlah data")
-
+ 
     with st.expander("Data mentah telemetri"):
         show = df.sort_values("waktu", ascending=False).head(200)
-        st.dataframe(show[[k for k in ["waktu", "state", "gaze", "conf", "led", "eyeContactPct", "question", "sessionId"] if k in show]],
+        st.dataframe(show[["waktu", "state", "gaze", "conf", "led", "eyeContactPct", "question", "sessionId"]],
                      hide_index=True, use_container_width=True)
-
-
+ 
+ 
 live()
-
+ 
 st.divider()
 st.subheader("Riwayat sesi")
 try:
@@ -196,7 +205,7 @@ try:
 except Exception as e:  # noqa: BLE001
     st.error(f"Gagal baca riwayat: {e}")
     results, offline = [], []
-
+ 
 if results:
     hist = pd.DataFrame([{
         "waktu": pd.to_datetime(r.get("createdAt"), utc=True).tz_convert("Asia/Jakarta"),
@@ -208,7 +217,7 @@ if results:
         "kontak mata": (r.get("scores") or {}).get("eyeContact"),
         "hasil": r.get("url") or "",
     } for r in results]).sort_values("waktu")
-
+ 
     h1, h2 = st.columns(2)
     with h1:
         st.caption("Skor per sesi")
@@ -221,12 +230,12 @@ if results:
             for k, key in [("natap", "natap"), ("lirik", "lirik"), ("nunduk", "nunduk"), ("tidak ada", "none")]:
                 tot[k] += g.get(key, 0) or 0
         st.bar_chart(pd.Series(tot), height=260, y_label="frame")
-
+ 
     st.dataframe(hist.sort_values("waktu", ascending=False), hide_index=True, use_container_width=True,
                  column_config={"hasil": st.column_config.LinkColumn("hasil", display_text="buka")})
 else:
     st.caption("Belum ada sesi online yang selesai.")
-
+ 
 if offline:
     st.caption("Sesi offline (di-upload setelah alat online lagi)")
     st.dataframe(pd.DataFrame([{
@@ -236,3 +245,4 @@ if offline:
         "dijawab": o.get("answered"),
         "kontak mata": o.get("eyeContactPct"),
     } for o in offline]), hide_index=True, use_container_width=True)
+ 

@@ -24,6 +24,8 @@ function Ring({ value }) {
   );
 }
 
+const END_TEXT = { no_answer: 'tidak ada jawaban', left: 'meninggalkan cermin', stopped: 'dihentikan' };
+
 function Tile({ label, value }) {
   return (
     <div className="tile">
@@ -56,10 +58,12 @@ export default async function ResultPage({ params }) {
 
       <div className="tiles">
         <Tile label="Isi jawaban" value={s.content} />
-        <Tile label="Cara bicara" value={s.delivery} />
         <Tile label="Kontak mata" value={s.eyeContact} />
-        <Tile label="Ketenangan" value={s.composure} />
+        <Tile label="Wajah terlihat" value={r.vision?.faceVisiblePct ?? null} />
       </div>
+      {r.endReason && r.endReason !== 'timeout' && (
+        <p className="muted" style={{ textAlign: 'center' }}>Sesi berhenti lebih awal ({END_TEXT[r.endReason] || r.endReason}).</p>
+      )}
 
       <div className="card"><h2>Ringkasan</h2><p style={{ margin: 0 }}>{r.summary}</p></div>
 

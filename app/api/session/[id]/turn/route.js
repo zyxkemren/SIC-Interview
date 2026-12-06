@@ -15,8 +15,22 @@ export const maxDuration = 120; // penilaian akhir bisa makan waktu
  *   audio/webm, audio/mpeg, ...   format lain yang didukung Whisper
  *   image/jpeg                    foto poster lowongan (hanya di fase "job")
  *   (kosong)                      tidak ada suara terdeteksi
- * Header opsional x-vision: {"eyeContactPct":72,"composure":80,"faceVisiblePct":95}
+ * Header opsional:
+ *   x-vision  {"eyeContactPct":72,"faceVisiblePct":95}
+ *   x-ml      hasil model on-device per jawaban (lihat lib/interview/metrics.js mlSummary)
+ *   x-finish  "1" = waktu sesi di alat sudah habis, jawaban ini yang terakhir
+ *   x-end     no_answer | left | stopped | timeout → alat menutup sesi (body kosong)
  */
+const parseHeader = (req, name) => {
+  const v = req.headers.get(name);
+  if (!v) return undefined;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return undefined;
+  }
+};
+
 export async function POST(req, { params }) {
   const denied = checkDevice(req);
   if (denied) return denied;
@@ -34,12 +48,10 @@ export async function POST(req, { params }) {
       input = { kind: 'audio', buf: pcm16ToWav(buf, rate), mime: 'audio/wav' };
     } else input = { kind: 'audio', buf, mime: type || 'audio/wav' };
 
-    const v = req.headers.get('x-vision');
-    if (v) {
-      try {
-        input.vision = JSON.parse(v);
-      } catch {}
-    }
+    input.vision = parseHeader(req, 'x-vision');
+    input.ml = parseHeader(req, 'x-ml');
+    input.finish = req.headers.get('x-finish') === '1';
+    input.end = req.headers.get('x-end') || undefined;
 
     const t0 = Date.now();
     const out = await handleTurn(realDeps(baseUrl(req)), id, input);

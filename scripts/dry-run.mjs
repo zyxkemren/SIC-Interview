@@ -135,3 +135,23 @@ try {
 } catch (e) {
   assert(e.status === 404, 'sesi tidak dikenal → 404');
 }
+
+// Firmware: x-ml, x-finish, x-end
+answers.push('Jawaban satu yang cukup jelas.', 'Jawaban dua.', 'Jawaban tiga.');
+const mlh = { models: { filler: false, pace: false, gaze: true }, eyeContactPct: 75, gaze: { natap: 30, lirik: 10, nunduk: 0, none: 2 }, speechMs: 20000 };
+const d0 = await startSession(deps);
+await handleTurn(deps, d0.sessionId, { kind: 'audio', buf: Buffer.from('JOB'), mime: 'audio/wav' });
+const d1 = await handleTurn(deps, d0.sessionId, { kind: 'audio', buf: Buffer.from('a1'), mime: 'audio/wav', ml: mlh, finish: true });
+const dr = await store.getResult(d0.sessionId);
+assert(d1.phase === 'done' && dr.ml.gaze.natap === 30 && dr.scores.eyeContact === 75, 'x-finish → langsung selesai, data x-ml masuk hasil');
+
+const x0 = await startSession(deps);
+const x1 = await handleTurn(deps, x0.sessionId, { kind: 'none', end: 'left' });
+assert(x1.phase === 'done' && !x1.result, 'x-end sebelum ada jawaban → ditutup tanpa hasil');
+
+const y0 = await startSession(deps);
+await handleTurn(deps, y0.sessionId, { kind: 'audio', buf: Buffer.from('JOB'), mime: 'audio/wav' });
+await handleTurn(deps, y0.sessionId, { kind: 'audio', buf: Buffer.from('a1'), mime: 'audio/wav', ml: mlh });
+const y2 = await handleTurn(deps, y0.sessionId, { kind: 'none', end: 'stopped' });
+const yr = await store.getResult(y0.sessionId);
+assert(y2.phase === 'done' && yr.endReason === 'stopped' && yr.turns.length === 1, 'x-end setelah menjawab → tetap dinilai');

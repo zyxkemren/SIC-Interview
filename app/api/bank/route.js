@@ -6,8 +6,7 @@ import { json, checkDevice, baseUrl } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// GET /api/bank — pertanyaan umum untuk mode offline. ESP mengunduh teks + MP3-nya sekali ke flash.
-// URL audio berlaku 1 jam (cukup, karena ESP langsung mengunduh semuanya).
+// GET /api/bank, bank pertanyaan mode offline
 export async function GET(req) {
   const denied = checkDevice(req);
   if (denied) return denied;

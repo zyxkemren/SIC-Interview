@@ -4,8 +4,7 @@ import { json, checkDevice } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// POST /api/telemetry — dikirim ESP tiap 5 dtk saat sesi, tiap 15 dtk saat standby.
-// Dibaca dashboard Streamlit langsung dari Redis: tele:last (data terbaru) dan tele:log (riwayat).
+// POST /api/telemetry, dibaca dashboard dari tele:last & tele:log
 export async function POST(req) {
   const denied = checkDevice(req);
   if (denied) return denied;

@@ -41,7 +41,7 @@ const deps = {
     if (sys.includes('poster')) return { data: { title: 'Data Analyst', company: 'PT Poster', skills: ['SQL'] } };
     if (sys.includes('mengekstrak profil')) return { data: { title: 'Frontend Developer', company: 'PT Contoh', skills: ['React'] } };
     if (sys.includes('Sekarang buat pertanyaan')) return { data: { say: `Oke. Pertanyaan ${++q}?`, question: `Pertanyaan ${q}`, kind: 'new', topic: 'x' } };
-    if (sys.includes('asesor')) return { data: { perQuestion: [{ index: 1, score: 80, feedback: 'Jelas', betterAnswerTip: 'Tambah angka' }], contentScore: 60, strengths: ['jelas'], improvements: ['STAR'], summary: 'Lumayan.' } };
+    if (sys.includes('asesor')) return { data: { perQuestion: [{ index: 1, score: 80, feedback: 'Jelas', betterAnswerTip: 'Tambah angka' }], contentScore: 60, etiquetteScore: 90, etiquetteFeedback: 'Sopan.', strengths: ['jelas'], improvements: ['STAR'], summary: 'Lumayan.' } };
     throw new Error('prompt tak dikenal');
   },
   async transcribe(buf, mime) {

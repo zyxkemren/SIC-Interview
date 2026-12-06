@@ -53,11 +53,12 @@ export default async function ResultPage({ params }) {
           {' · '}{Math.max(1, Math.round(r.durationSec / 60))} menit
         </div>
         <Ring value={s.overall} />
-        <div className="muted">Skor keseluruhan</div>
+        <div className="muted">Skor keseluruhan (rata-rata semua aspek)</div>
       </section>
 
       <div className="tiles">
         <Tile label="Isi jawaban" value={s.content} />
+        <Tile label="Adab menjawab" value={s.etiquette} />
         <Tile label="Kontak mata" value={s.eyeContact} />
         <Tile label="Wajah terlihat" value={r.vision?.faceVisiblePct ?? null} />
       </div>
@@ -66,6 +67,9 @@ export default async function ResultPage({ params }) {
       )}
 
       <div className="card"><h2>Ringkasan</h2><p style={{ margin: 0 }}>{r.summary}</p></div>
+      {r.etiquetteFeedback && (
+        <div className="card"><h2>Adab menjawab</h2><p style={{ margin: 0 }}>{r.etiquetteFeedback}</p></div>
+      )}
 
       {r.strengths?.length > 0 && (
         <div className="card"><h2>Kekuatan</h2><ul>{r.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div>

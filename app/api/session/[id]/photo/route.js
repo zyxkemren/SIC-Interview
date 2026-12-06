@@ -5,7 +5,7 @@ import { json, checkDevice } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// POST /api/session/:id/photo — foto wajah awal sesi (JPEG dari ESP32-CAM, ±15 KB), buat dokumentasi.
+// POST /api/session/:id/photo
 export async function POST(req, { params }) {
   const denied = checkDevice(req);
   if (denied) return denied;

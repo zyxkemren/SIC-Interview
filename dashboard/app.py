@@ -191,6 +191,26 @@ def live():
         counts = counts.reindex([g for g in GAZE_ORDER if g in counts.index] + [g for g in counts.index if g not in GAZE_ORDER])
         st.bar_chart(counts, height=240, y_label="jumlah data")
  
+    st.subheader("Mic & deteksi suara")
+    vad = last.get("vad") or {}
+    rec = last.get("rec") or {}
+    c = st.columns(5)
+    c[0].metric("Level suara", f"{vad.get('lvl', 0):.4f}")
+    c[1].metric("Ambang mulai", f"{vad.get('thr', 0):.4f}")
+    c[2].metric("Ambang selesai", f"{vad.get('end', 0):.4f}")
+    c[3].metric("Volume user", f"{vad.get('ref', 0):.4f}")
+    c[4].metric("Noise ruangan", f"{vad.get('floor', 0):.4f}")
+    why = {"diam": "diam setelah bicara", "maks": "batas 2 menit", "kosong": "gak ada suara"}.get(rec.get("why"), "-")
+    st.caption(f"Jawaban terakhir: selesai karena {why} · total {rec.get('total', 0)} dtk · "
+               f"bicara {rec.get('speech', 0)} dtk · {rec.get('seg', 0)} potong · puncak {rec.get('peak', 0):.4f}")
+    st.caption(f"Kedengeran server: \"{last.get('heard') or '-'}\"")
+    if "vad" in df:
+        v = pd.DataFrame([r if isinstance(r, dict) else {} for r in df["vad"]], index=df["waktu"])
+        v = v.rename(columns={"lvl": "level", "thr": "ambang mulai", "end": "ambang selesai", "floor": "noise"})
+        cols = [k for k in ["level", "ambang mulai", "ambang selesai", "noise"] if k in v]
+        if cols:
+            st.line_chart(v[cols], height=220)
+ 
     with st.expander("Data mentah telemetri"):
         show = df.sort_values("waktu", ascending=False).head(200)
         st.dataframe(show[["waktu", "state", "gaze", "conf", "led", "eyeContactPct", "question", "sessionId"]],

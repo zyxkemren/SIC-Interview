@@ -60,7 +60,7 @@ export default async function ResultPage({ params }) {
         <Tile label="Isi jawaban" value={s.content} />
         <Tile label="Adab menjawab" value={s.etiquette} />
         <Tile label="Kontak mata" value={s.eyeContact} />
-        <Tile label="Wajah terlihat" value={r.vision?.faceVisiblePct ?? null} />
+        <Tile label="Kata pengisi" value={s.filler ?? null} />
       </div>
       {r.endReason && r.endReason !== 'timeout' && (
         <p className="muted" style={{ textAlign: 'center' }}>Sesi berhenti lebih awal ({END_TEXT[r.endReason] || r.endReason}).</p>
@@ -85,7 +85,7 @@ export default async function ResultPage({ params }) {
           <div className="chips">
             <span className="chip">Skor {t.score ?? '–'}</span>
             <span className="chip">{t.metrics.wpm} kata/menit</span>
-            <span className="chip">{t.metrics.fillers} kata pengisi</span>
+            {typeof t.fillerCount === 'number' && <span className="chip">{t.fillerCount}x eee/emm</span>}
             <span className="chip">{t.metrics.durationSec} detik</span>
           </div>
           {t.feedback && <div className="fb">{t.feedback}</div>}

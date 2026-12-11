@@ -1,4 +1,4 @@
-"""Dashboard Interview Mirror, baca Upstash Redis."""
+"""Dashboard Kata Kaca, baca Upstash Redis."""
  
 import json
 import math
@@ -17,18 +17,18 @@ LED_COLOR = {"green": "#22c55e", "yellow": "#eab308", "red": "#ef4444", "blue": 
              "cyan": "#22d3ee", "white": "#f4f4f5", "orange": "#f97316", "off": "#3f3f46"}
 LED_TEXT = {
     "green": "Hijau: user menjawab", "green-dim": "Hijau redup: user diam", "yellow": "Kuning: lirik/nunduk (model ML)",
-    "red-flash": "Merah: filler terdeteksi (model ML)", "blue": "Biru: Ratih bicara", "blue-blink": "Biru kedip: menyalakan",
+    "red-flash": "Merah: filler terdeteksi (model ML)", "blue": "Biru: Wanca bicara", "blue-blink": "Biru kedip: menyalakan",
     "cyan": "Cyan: siap", "white-blink": "Putih kedip: foto", "orange-blink": "Oranye kedip: AI memproses",
     "orange": "Oranye: sesi berhenti", "red-blink": "Merah kedip: offline / kamera putus", "red-fast": "Merah cepat: mic gagal",
     "off": "Mati",
 }
 STATE_TEXT = {
     "boot": "Menyalakan", "jam": "Standby (jam)", "siap": "Siap mulai", "foto_intro": "Foto",
-    "foto": "Foto", "tunggu_server": "Menghubungi server", "offline": "Mode offline", "tanya": "Ratih bertanya",
+    "foto": "Foto", "tunggu_server": "Menghubungi server", "offline": "Mode offline", "tanya": "Wanca bertanya",
     "jawab": "User menjawab", "ulang": "Pertanyaan diulang", "proses": "AI memproses", "hasil": "Hasil sesi",
 }
  
-st.set_page_config(page_title="Interview Mirror", page_icon="🪞", layout="wide")
+st.set_page_config(page_title="Kata Kaca", page_icon="🪞", layout="wide")
  
  
 def redis(*cmd):
@@ -116,7 +116,7 @@ with st.sidebar:
     window_min = st.select_slider("Rentang grafik (menit)", [5, 10, 30, 60, 180], value=10)
     st.caption("Sumber: ESP32-S3 → server Vercel → Upstash Redis → dashboard ini.")
  
-st.title("Interview Mirror · Monitoring")
+st.title("Kata Kaca · Monitoring")
 if sim:
     st.warning("MODE SIMULASI: semua angka di bawah adalah data buatan, bukan dari sensor.", icon="⚠️")
  
@@ -153,7 +153,7 @@ def live():
     c[1].metric("Confidence", f"{conf}%")
     c[1].progress(min(max(conf, 0), 100) / 100)
     c[2].markdown(
-        f"<div style='font-size:.875rem;opacity:.7'>LED WS2812 (aktuator)</div>"
+        f"<div style='font-size:.875rem;opacity:.7'>LED RGB (aktuator)</div>"
         f"<div style='display:flex;align-items:center;gap:10px;margin-top:6px'>"
         f"<span style='width:28px;height:28px;border-radius:50%;background:{LED_COLOR.get(str(led).split('-')[0], '#3f3f46')};"
         f"display:inline-block'></span><b>{LED_TEXT.get(led, led)}</b></div>",

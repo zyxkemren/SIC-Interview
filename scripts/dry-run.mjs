@@ -64,7 +64,7 @@ const pending = [];
 const r1 = await speechResponse(sid, (fn) => pending.push(fn()));
 const audio = await r1.text();
 await Promise.all(pending);
-assert(audio.includes('Ratih') && !r1.headers.get('content-length'), 'audio dialirkan (streaming) dari Fish Audio, suara Ratih');
+assert(audio.includes('Wanca') && !r1.headers.get('content-length'), 'audio dialirkan (streaming) dari Fish Audio, suara Wanca');
 const r2 = await speechResponse(sid);
 assert((await r2.text()) === audio && fishCalls === 1, 'permintaan kedua dari cache (Fish dipanggil sekali)');
 
@@ -73,7 +73,7 @@ await fillerAudio('oke');
 assert(f1.toString().includes('Oke.') && fishCalls === 2, 'klip "Oke." dibuat sekali lalu dari cache');
 
 const sys = nextQuestionMessages({ job: { title: 'x' }, turns: [], index: 0 })[0].content;
-assert(sys.startsWith('Kamu adalah Ratih') && sys.includes('JANGAN membuka dengan'), 'instruksi default terpasang di prompt');
+assert(sys.startsWith('Kamu adalah Wanca') && sys.includes('JANGAN membuka dengan'), 'instruksi default terpasang di prompt');
 
 const id = s0.sessionId;
 const t1 = await handleTurn(deps, id, { kind: 'audio', buf: Buffer.from('JOB'), mime: 'audio/wav' });
@@ -155,3 +155,18 @@ await handleTurn(deps, y0.sessionId, { kind: 'audio', buf: Buffer.from('a1'), mi
 const y2 = await handleTurn(deps, y0.sessionId, { kind: 'none', end: 'stopped' });
 const yr = await store.getResult(y0.sessionId);
 assert(y2.phase === 'done' && yr.endReason === 'stopped' && yr.turns.length === 1, 'x-end setelah menjawab → tetap dinilai');
+
+// skor kata pengisi dari model filler ikut skor akhir
+answers.push('Jawaban pertama.', 'Jawaban kedua.');
+const mlf = { models: { filler: true, pace: false, gaze: true }, gaze: { natap: 8, lirik: 2, nunduk: 0, none: 0 }, fillerCount: 2, speechMs: 30000 };
+const f0 = await startSession(deps);
+await handleTurn(deps, f0.sessionId, { kind: 'audio', buf: Buffer.from('JOB'), mime: 'audio/wav' });
+await handleTurn(deps, f0.sessionId, { kind: 'audio', buf: Buffer.from('a1'), mime: 'audio/wav', ml: mlf });
+await handleTurn(deps, f0.sessionId, { kind: 'audio', buf: Buffer.from('a2'), mime: 'audio/wav', ml: { ...mlf, fillerCount: 1 }, finish: true });
+const fr = await store.getResult(f0.sessionId);
+console.log('   skor:', JSON.stringify(fr.scores), 'ml:', JSON.stringify(fr.ml));
+assert(fr.ml.fillerCount === 3 && fr.scores.filler === 70, 'filler 3x dalam 60 dtk bicara → skor kata pengisi 70');
+assert(fr.scores.overall === Math.round((60 + 90 + 80 + 70) / 4), 'skor akhir = rata-rata isi, adab, kontak mata, kata pengisi');
+assert(fr.turns[0].fillerCount === 2 && fr.turns[1].fillerCount === 1, 'jumlah filler tersimpan per jawaban');
+assert(dr.scores.filler === null && dr.ml.fillerCount === null, 'model filler mati → aspek kata pengisi tidak dihitung');
+

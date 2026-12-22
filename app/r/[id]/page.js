@@ -77,6 +77,9 @@ function AspectList({ list }) {
 const Check = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>);
 const Arrow = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>);
 
+// ringkasan ditulis beberapa detik setelah sesi selesai; lewat 2 menit dianggap gagal
+const waitingSummary = (r) => Boolean(r.summaryPending) && Date.now() - Date.parse(r.createdAt) < 120000;
+
 function Wanca({ r }) {
   const has = r.strengths?.length || r.improvements?.length;
   return (
@@ -86,7 +89,7 @@ function Wanca({ r }) {
           <defs><linearGradient id="kkWanca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="kk-w-a" /><stop offset="1" className="kk-w-b" /></linearGradient></defs>
           <path className="m3" d={SH.cookie7} fill="url(#kkWanca)" />
         </svg>
-        <div><span className="kk-h3">Catatan dari Wanca</span><span className="kk-muted sm">{r.summary || 'Ringkasan dari seluruh jawabanmu.'}</span></div>
+        <div><span className="kk-h3">Catatan dari Wanca</span><span className="kk-muted sm">{r.summary || (waitingSummary(r) ? 'Wanca sedang menulis catatannya, tunggu beberapa detik…' : 'Ringkasan dari seluruh jawabanmu.')}</span></div>
       </div>
       {has ? (
         <div className="kk-wanca-grid">
@@ -168,6 +171,7 @@ export default async function ResultPage({ params }) {
 
   return (
     <div className="kk kk-result">
+      {waitingSummary(r) && <meta httpEquiv="refresh" content="5" />}
       <div className="kk-bg" aria-hidden="true" />
       <header className="kk-header">
         <Brand />

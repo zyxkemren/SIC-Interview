@@ -1,7 +1,7 @@
 'use client';
 
 // Simulator cermin: alur yang sama dengan ESP32, pakai mic & speaker browser.
-// Mode otomatis: setelah Ratih selesai bertanya, mic langsung merekam; begitu kamu diam,
+// Mode otomatis: setelah Wanca selesai bertanya, mic langsung merekam; begitu kamu diam,
 // jawaban langsung dikirim, klip "Oke." diputar, dan pertanyaan berikutnya menyusul.
 
 import { useEffect, useRef, useState } from 'react';
@@ -69,7 +69,7 @@ export default function Sim() {
     if (d.result) setResult(d.result);
     if (!d.say) return;
     setSay(d.say.text);
-    setStatus('Ratih berbicara');
+    setStatus('Wanca berbicara');
     const a = new Audio(d.say.url);
     a.onplaying = () => tEnd && log(`⏱ jeda dari selesai bicara → suara pertanyaan: ${((performance.now() - tEnd) / 1000).toFixed(1)} dtk`);
     a.onended = () => {
@@ -245,7 +245,7 @@ export default function Sim() {
           </div>
         </div>
         <p className="muted">
-          Pakai headset supaya suara Ratih tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.
+          Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.
         </p>
       </div>
 

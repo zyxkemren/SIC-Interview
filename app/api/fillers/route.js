@@ -4,7 +4,7 @@ import { json, baseUrl } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// GET /api/fillers — daftar klip tanggapan singkat suara Ratih.
+// GET /api/fillers — daftar klip tanggapan singkat suara Wanca.
 // ESP mengunduh semuanya SEKALI saat menyala (simpan di LittleFS), lalu memutar salah satunya
 // tepat setelah kandidat selesai bicara, sambil menunggu pertanyaan berikutnya.
 export async function GET(req) {

@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { handleTurn, HttpError } from '@/lib/interview/engine';
 import { realDeps } from '@/lib/deps';
 import { json, checkDevice, baseUrl } from '@/lib/http';
@@ -20,6 +21,8 @@ export const maxDuration = 120; // penilaian akhir bisa makan waktu
  *   x-ml      hasil model on-device per jawaban (lihat lib/interview/metrics.js mlSummary)
  *   x-finish  "1" = waktu sesi di alat sudah habis, jawaban ini yang terakhir
  *   x-end     no_answer | left | stopped | timeout → alat menutup sesi (body kosong)
+ *   x-turn    nomor kiriman (naik tiap POST turn). Kiriman ulang dengan nomor sama dapat balasan yang sama.
+ *             Tanpa header ini, kiriman ulang tetap dikenali dari isi audionya.
  */
 const parseHeader = (req, name) => {
   const v = req.headers.get(name);
@@ -52,9 +55,10 @@ export async function POST(req, { params }) {
     input.ml = parseHeader(req, 'x-ml');
     input.finish = req.headers.get('x-finish') === '1';
     input.end = req.headers.get('x-end') || undefined;
+    input.seq = req.headers.get('x-turn') || undefined;
 
     const t0 = Date.now();
-    const out = await handleTurn(realDeps(baseUrl(req)), id, input);
+    const out = await handleTurn({ ...realDeps(baseUrl(req)), after }, id, input);
     return json({ ...out, serverMs: Date.now() - t0 });
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);

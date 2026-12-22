@@ -1,0 +1,4 @@
+# rekaman dataset lokal: jangan di-commit
+*
+!.gitignore
+!README.md

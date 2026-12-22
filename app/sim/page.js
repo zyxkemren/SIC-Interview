@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../r/[id]/parts';
 import { Count, Motion, ScrollFade } from '../r/[id]/ui';
 import { useTiltKaca } from '@/lib/ui/tilt';
+import { MIC_MENTAH, cekOlahan, namaBrowser, browserDisarankan, pasangPerekam, keWav16k } from './rekam-dataset';
 import { SH } from '@/lib/ui/shapes';
 import '../r/result.css';
 import '../home.css';
@@ -222,6 +223,10 @@ export default function Sim() {
   const [logs, setLogs] = useState([]);
   const [gelombang, setGelombang] = useState(0); // tinggi suara yang dihaluskan, 0..1
   const [detik, setDetik] = useState(0);
+  const [dataset, setDataset] = useState({ on: true, olahan: null, hasil: [] });
+  const questionRef = useRef(null);
+  const posisiRef = useRef('');
+  questionRef.current = question;
 
   const sessionRef = useRef(null);
   const phaseRef = useRef('idle');
@@ -231,7 +236,7 @@ export default function Sim() {
   const logId = useRef(0);
   const kacaRef = useRef(null);
   useTiltKaca(kacaRef);
-  settingsRef.current = { auto, silenceMs, vision, key };
+  settingsRef.current = { auto, silenceMs, vision, key, dataset: dataset.on };
 
   const log = (s) => {
     logId.current += 1;
@@ -242,6 +247,7 @@ export default function Sim() {
   useEffect(() => {
     try {
       setKey(localStorage.getItem('deviceKey') || '');
+      setDataset((s) => ({ ...s, on: localStorage.getItem('datasetOn') !== '0', browserLain: !browserDisarankan() }));
     } catch {}
     // Muat klip tanggapan sekali di awal (ESP: unduh ke LittleFS saat menyala)
     fetch('/api/fillers')
@@ -267,6 +273,7 @@ export default function Sim() {
   }
 
   function handle(d, tEnd) {
+    if (phaseRef.current === 'job' && d.phase === 'answer' && d.caption) posisiRef.current = d.caption;
     phaseRef.current = d.phase;
     setPhase(d.phase);
     if (d.caption !== undefined) setCaption(d.caption);
@@ -292,6 +299,7 @@ export default function Sim() {
     } catch {}
     setResult(null);
     setQuestion(null);
+    posisiRef.current = '';
     setCaption('');
     try {
       const d = await call('/api/session/start');
@@ -313,10 +321,33 @@ export default function Sim() {
       headers['x-vision'] = JSON.stringify({ eyeContactPct: v.eye, composure: v.composure, faceVisiblePct: 100 });
     }
     try {
-      handle(await call(`/api/session/${sessionRef.current}/turn`, { body, headers }), tEnd);
+      const d = await call(`/api/session/${sessionRef.current}/turn`, { body, headers });
+      handle(d, tEnd);
+      return d;
     } catch (err) {
       setSay(`Error: ${err.message}`);
       setStatus('error');
+      return null;
+    }
+  }
+
+  /** Kirim rekaman satu jawaban ke dataset. Tidak menghambat wawancara; hasil cek kualitas masuk ke kartu Dataset. */
+  async function unggahDataset(wavP, meta, jawabanP) {
+    try {
+      const [{ blob, durasi }, d] = await Promise.all([wavP, jawabanP]);
+      const lengkap = { ...meta, durasiDtk: Math.round(durasi * 10) / 10, transkrip: d?.caption || '' };
+      const res = await fetch('/api/dataset', {
+        method: 'POST',
+        body: blob,
+        headers: { 'Content-Type': 'audio/wav', 'x-device-key': settingsRef.current.key, 'x-meta': encodeURIComponent(JSON.stringify(lengkap)) },
+      });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || res.status);
+      log(`dataset → ${r.diterima ? `disimpan, grade ${r.grade}` : `ditolak: ${r.alasan[0]}`}`);
+      setDataset((s) => ({ ...s, hasil: [{ id: r.id, ...r, pertanyaan: meta.pertanyaan }, ...s.hasil].slice(0, 30) }));
+    } catch (err) {
+      log(`dataset gagal: ${err.message}`);
+      setDataset((s) => ({ ...s, hasil: [{ id: `x${Date.now()}`, gagal: err.message, pertanyaan: meta.pertanyaan }, ...s.hasil].slice(0, 30) }));
     }
   }
 
@@ -333,7 +364,9 @@ export default function Sim() {
     if (recRef.current) return;
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      // mode dataset: mic mentah tanpa olahan browser (dipakai juga untuk jawaban ke server)
+      const rekamDataset = settingsRef.current.dataset;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: rekamDataset ? MIC_MENTAH : { echoCancellation: true, noiseSuppression: true } });
     } catch (err) {
       log(`mic tidak bisa dipakai: ${err.message}`);
       setStatus('error');
@@ -342,8 +375,30 @@ export default function Sim() {
     const ctx = new AudioContext();
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    const sumber = ctx.createMediaStreamSource(stream);
+    sumber.connect(analyser);
     const data = new Float32Array(analyser.fftSize);
+
+    // rekaman mentah untuk dataset (hanya saat giliran user bicara, berhenti begitu jawaban selesai)
+    let perekam = null;
+    let metaDataset = null;
+    if (settingsRef.current.dataset) {
+      const track = stream.getAudioTracks()[0];
+      const { olahan, settings } = cekOlahan(track);
+      setDataset((s) => ({ ...s, olahan }));
+      if (olahan) log('browser tetap mengolah suara → rekaman ditandai processed');
+      try {
+        perekam = await pasangPerekam(ctx, sumber, SPEECH_LEVEL);
+        metaDataset = {
+          sessionId: sessionRef.current, fase: phaseRef.current,
+          pertanyaan: phaseRef.current === 'job' ? 'posisi' : questionRef.current?.final ? 'penutup' : questionRef.current?.index,
+          posisi: posisiRef.current, processed: olahan, settings, sampleRateAsal: ctx.sampleRate,
+          browser: namaBrowser(), mic: track.label, paddingDtk: 0.5,
+        };
+      } catch (err) {
+        log(`perekam dataset gagal dipasang: ${err.message}`);
+      }
+    }
 
     const rec = new MediaRecorder(stream);
     const chunks = [];
@@ -366,6 +421,7 @@ export default function Sim() {
       finished = true;
       clearInterval(timer);
       const tEnd = performance.now();
+      const potongan = perekam?.selesai(); // ambil sebelum klip "Oke." diputar
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         ctx.close();
@@ -378,7 +434,8 @@ export default function Sim() {
         }
         const blob = new Blob(chunks, { type: rec.mimeType });
         log(`selesai (${reason}), ${(blob.size / 1024).toFixed(0)} KB`);
-        send(blob, rec.mimeType, tEnd);
+        const jawaban = send(blob, rec.mimeType, tEnd);
+        if (potongan && metaDataset) unggahDataset(keWav16k(potongan), metaDataset, jawaban);
       };
       if (heard) playFiller(); // langsung ada tanggapan, tanpa jeda hening
       rec.stop();
@@ -415,6 +472,7 @@ export default function Sim() {
       cancel: () => {
         finished = true;
         clearInterval(timer);
+        perekam?.selesai();
         rec.onstop = () => {
           stream.getTracks().forEach((t) => t.stop());
           ctx.close();
@@ -548,6 +606,49 @@ export default function Sim() {
           </div>
 
           <div className="sm-kartu o5 kk-card frost" style={{ '--i': 4 }}>
+            <h2><svg viewBox="0 0 380 380" className="sm-bentuk a0" aria-hidden="true"><path className="m3" d={SH.clover8} style={{ animationDelay: '-4s' }} /></svg>Dataset suara
+              {dataset.on && listening && <span className="sm-rek"><i />Merekam</span>}</h2>
+            <Saklar label="Simpan suara untuk dataset" ket="Tiap jawaban direkam mentah dan dikirim ke server" checked={dataset.on}
+              onChange={(on) => { setDataset((s) => ({ ...s, on })); try { localStorage.setItem('datasetOn', on ? '1' : '0'); } catch {} }} />
+            {dataset.on && (
+              <>
+                <p className="sm-ket">Beri tahu dulu orang yang memakai simulator bahwa suaranya disimpan untuk melatih model kata pengisi.</p>
+                {dataset.browserLain && <p className="sm-peringatan">Pakai Chrome atau Edge. Browser ini sering tetap mengolah suara, jadi rekamannya paling tinggi grade B.</p>}
+                {dataset.olahan && <p className="sm-peringatan">Browser tetap mengolah suara (echo/noise/gain). Rekaman tetap disimpan, ditandai processed, paling tinggi grade B.</p>}
+                <div className="sm-ds-ringkas">
+                  {['A', 'B'].map((g) => <span key={g} className={`sm-grade g${g}`}>{g} <b>{dataset.hasil.filter((h) => h.diterima && h.grade === g).length}</b></span>)}
+                  <span className="sm-grade gC">Ditolak <b>{dataset.hasil.filter((h) => h.diterima === false).length}</b></span>
+                </div>
+                {dataset.hasil.length > 0 && (
+                  <ul className="sm-ds-list">
+                    {dataset.hasil.slice(0, 6).map((h) => (
+                      <li key={h.id}>
+                        <span className={`sm-grade g${h.gagal ? 'C' : h.grade}`}>{h.gagal ? '!' : h.grade}</span>
+                        <span>
+                          <b>{h.pertanyaan === 'posisi' ? 'Sebut posisi' : h.pertanyaan === 'penutup' ? 'Pertanyaan penutup' : h.pertanyaan ? `Pertanyaan ${h.pertanyaan}` : 'Jawaban'}
+                            {h.metrik?.durasiDtk ? ` · ${String(h.metrik.durasiDtk).replace('.', ',')} dtk` : ''}</b>
+                          <small>{h.gagal ? `Gagal dikirim: ${h.gagal}`
+                            : h.diterima ? `Bicara ${String(h.metrik.levelDbfs).replace('.', ',')} dBFS · noise ${String(h.metrik.noiseDbfs).replace('.', ',')} dBFS · SNR ${String(h.metrik.snrDb).replace('.', ',')} dB`
+                              : h.alasan?.[0]}</small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <details className="sm-ds-cek">
+                  <summary>Sebelum merekam (laptop Windows)</summary>
+                  <ul>
+                    <li>Settings › System › Sound › mic › Audio enhancements: Off. Matikan juga Voice Clarity / Windows Studio Effects.</li>
+                    <li>Volume mic ±70–80% dan jangan diubah antar rekaman. Microphone Boost: off.</li>
+                    <li>Mic bawaan atau earphone kabel, jangan Bluetooth.</li>
+                    <li>Laptop di meja, jarak mulut ±30–50 cm.</li>
+                  </ul>
+                </details>
+              </>
+            )}
+          </div>
+
+          <div className="sm-kartu o6 kk-card frost" style={{ '--i': 5 }}>
             <h2><svg viewBox="0 0 380 380" className="sm-bentuk a2" aria-hidden="true"><path className="m3" d={SH.gem} style={{ animationDelay: '-6s' }} /></svg>Kamera palsu</h2>
             <p className="sm-ket">Data seolah dari ESP32-CAM, dikirim bersama tiap jawaban. Kontak mata di bawah 60% memunculkan pesan “Coba lihat ke kamera” di layar.</p>
             <Saklar label="Kirim data kamera" checked={vision.on} onChange={(on) => setVision({ ...vision, on })} />
@@ -555,15 +656,15 @@ export default function Sim() {
             <Geser label="Ketenangan" nilai={vision.composure} min={0} max={100} value={vision.composure} disabled={!vision.on} onChange={(composure) => setVision({ ...vision, composure })} />
           </div>
 
-          <details className="sm-kartu sm-log o6 kk-card frost" style={{ '--i': 5 }} open>
+          <details className="sm-kartu sm-log o7 kk-card frost" style={{ '--i': 6 }} open>
             <summary><h2><svg viewBox="0 0 380 380" className="sm-bentuk a3" aria-hidden="true"><path className="m3" d={SH.pentagon} style={{ animationDelay: '-9s' }} /></svg>Log<span className="sm-jumlah">{logs.length}</span></h2>
               <Ikon size={18}><path d="m6 9 6 6 6-6" /></Ikon></summary>
             <ul>
               {logs.length ? logs.map((l) => <li key={l.id}><time>{l.t}</time><span>{l.s}</span></li>) : <li className="sm-kosong">Belum ada kejadian.</li>}
             </ul>
           </details>
-          <p className="sm-ket sm-catatan o7">Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.</p>
-          <footer className="kk-footer o8">© alba membantai</footer>
+          <p className="sm-ket sm-catatan o8">Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.</p>
+          <footer className="kk-footer o9">© alba membantai</footer>
         </ScrollFade>
       </main>
       <Motion />

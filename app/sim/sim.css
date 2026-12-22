@@ -23,7 +23,7 @@
 /* tata letak: HP satu kolom (cermin dulu, lalu kontrol sesi dan mic); desktop kiri diam, kanan di-scroll */
 .sm main.sm-cols { display: flex; flex-direction: column; gap: 16px; }
 .sm-cols > .kk-left, .sm-cols > .kk-rwrap, .sm-cols .kk-right { display: contents; }
-.o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; } .o8 { order: 8; }
+.o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; } .o8 { order: 8; } .o9 { order: 9; }
 @media (min-width: 1024px) and (min-height: 500px) and (min-aspect-ratio: 1/1) {
   .sm main.sm-cols { flex-direction: row; gap: clamp(20px, 2vw, 36px); }
   .sm-cols > .kk-left { display: flex; flex: 0 0 clamp(440px, 48vw, 900px); overflow: hidden; padding-bottom: 24px; gap: 16px; }
@@ -142,6 +142,23 @@
 .sm-geser input:active::-webkit-slider-thumb { width: 3px; }
 .sm-geser input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 
+/* dataset suara */
+.sm-rek { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 99px; background: color-mix(in srgb, var(--merah) 14%, transparent); color: var(--merah); font-size: 12.5px; font-weight: 700; }
+.sm-rek i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.sm-peringatan { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--warn-bg, #FFF1D6); color: var(--warn-ink, #5C3B00); font-size: 13.5px; line-height: 19px; }
+@media (prefers-color-scheme: dark) { .sm-peringatan { background: #3D3220; color: #F6DDB0; } }
+.sm-ds-ringkas { display: flex; gap: 8px; flex-wrap: wrap; }
+.sm-grade { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 30px; padding: 0 11px; border-radius: 99px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sm-grade.gA { background: var(--a3-bg); color: var(--a3-ink); } .sm-grade.gB { background: var(--blue); color: var(--on-blue); } .sm-grade.gC { background: color-mix(in srgb, var(--merah) 14%, transparent); color: var(--merah); }
+.sm-ds-list { list-style: none; margin: 0; padding: 0; }
+.sm-ds-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.sm-ds-list li:first-child { border-top: 0; }
+.sm-ds-list li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sm-ds-list b { font-size: 14px; line-height: 19px; font-weight: 650; } .sm-ds-list small { font-size: 12.5px; line-height: 17px; color: var(--muted); overflow-wrap: anywhere; }
+.sm-ds-list .sm-grade { flex-shrink: 0; padding: 0; width: 30px; }
+.sm-ds-cek summary { cursor: pointer; font-size: 14px; font-weight: 650; color: var(--muted); border-radius: 8px; }
+.sm-ds-cek summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sm-ds-cek ul { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 19px; color: var(--muted); }
+
 /* log */
 .sm-log summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; border-radius: 12px; }
 .sm-log summary::-webkit-details-marker { display: none; }
@@ -190,7 +207,8 @@
   @keyframes sm-masuk { from { opacity: 0; transform: translateY(12px) scale(.97); } }
   .sm-titik i { animation: sm-ketik 1.2s ease-in-out infinite; } .sm-titik i:nth-child(2) { animation-delay: .15s; } .sm-titik i:nth-child(3) { animation-delay: .3s; }
   @keyframes sm-ketik { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
-  .sm-log li { animation: sm-log .55s var(--ease) both; }
+  .sm-log li, .sm-ds-list li { animation: sm-log .55s var(--ease) both; }
+  .sm-rek i { animation: sm-denyut 1.1s ease-in-out infinite; }
   @keyframes sm-log { from { opacity: 0; transform: translateY(-8px); filter: blur(4px); } }
   .sm[data-k='dengar'] .sm-pil-titik, .sm[data-k='bicara'] .sm-pil-titik { animation: sm-denyut 1.3s ease-in-out infinite; }
   .sm-kartu:hover { border-radius: 34px; }

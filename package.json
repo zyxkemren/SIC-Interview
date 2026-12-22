@@ -14,6 +14,7 @@
     "dry": "node scripts/dry-run.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "msedge-tts": "^2.0.0",
     "next": "^16.0.0",
     "qrcode-generator": "^1.5.2",

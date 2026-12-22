@@ -16,7 +16,7 @@ import './sim.css';
 const SPEECH_LEVEL = 0.02; // ambang RMS (0–1) dianggap bicara; naikkan kalau ruangan bising
 const NO_SPEECH_MS = 12000; // tidak bicara sama sekali selama ini → kirim kosong
 const MAX_ANSWER_MS = 120000;
-const BAR = 40; // jumlah batang gelombang di layar cermin
+const BAR = 33; // jumlah batang gelombang di layar cermin (ganjil, supaya ada batang tengah)
 
 const kurang = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tinggi = (rms) => Math.min(1, Math.sqrt(rms * 14)); // RMS mic → 0..1 untuk tampilan
@@ -70,6 +70,63 @@ function Wanca({ keadaan, level = 0 }) {
   );
 }
 
+/* gelombang suara: batang simetris, puncaknya di tengah, tingginya mengikuti suara mic */
+function Gelombang({ tinggi: h }) {
+  const t = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+  const c = (BAR - 1) / 2;
+  return (
+    <div className="ly-gelombang sm-gel">
+      {Array.from({ length: BAR }, (_, i) => {
+        const d = (i - c) / (BAR * 0.2);
+        const amplop = Math.exp(-d * d); // lonceng: tinggi di tengah, rendah di pinggir
+        const getar = 0.72 + 0.28 * Math.sin(i * 1.9 + t * 9) * Math.sin(i * 0.7 - t * 5); // sedikit hidup, tetap simetris kasarnya
+        return <i key={i} style={{ height: `${(1.46 + h * amplop * getar * 24).toFixed(2)}cqw` }} />;
+      })}
+    </div>
+  );
+}
+
+/* QR hasil yang benar-benar bisa di-scan, dengan gaya layar alat: titik putih bulat dan penanda sudut rounded */
+const DI_PENANDA = (n, x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+function QR({ url }) {
+  const [q, setQ] = useState(null);
+  useEffect(() => {
+    let batal = false;
+    import('qrcode-generator').then(({ default: qrcode }) => {
+      if (batal) return;
+      const abs = new URL(url, window.location.origin).href; // url relatif kalau PUBLIC_BASE_URL kosong
+      const g = qrcode(0, 'M');
+      g.addData(abs);
+      g.make();
+      const n = g.getModuleCount();
+      let d = '';
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          if (!g.isDark(y, x) || DI_PENANDA(n, x, y)) continue;
+          d += `M${x + 0.08} ${y + 0.5}a.42 .42 0 1 0 .84 0a.42 .42 0 1 0 -.84 0`;
+        }
+      }
+      setQ({ n, d, abs });
+    });
+    return () => { batal = true; };
+  }, [url]);
+  if (!q) return <span className="sm-qrkode" />;
+  const { n } = q;
+  return (
+    <a className="sm-qrkode" href={q.abs} target="_blank" rel="noreferrer" aria-label="Buka hasil sesi">
+      <svg viewBox={`-1 -1 ${n + 2} ${n + 2}`}>
+        <path d={q.d} />
+        {[[0, 0], [n - 7, 0], [0, n - 7]].map(([x, y]) => (
+          <g key={`${x}-${y}`}>
+            <rect x={x + 0.5} y={y + 0.5} width="6" height="6" rx="1.9" fill="none" stroke="currentColor" strokeWidth="1" />
+            <rect x={x + 2} y={y + 2} width="3" height="3" rx="0.9" />
+          </g>
+        ))}
+      </svg>
+    </a>
+  );
+}
+
 /* ---------- layar kaca: sama dengan tampilan di alat (kelas ly-* dari halaman utama) ---------- */
 function Layar({ keadaan, say, question, gelombang, detik, result, lirik }) {
   // sesi selesai: skor dulu, lalu QR untuk membuka hasil (seperti di alat)
@@ -96,7 +153,7 @@ function Layar({ keadaan, say, question, gelombang, detik, result, lirik }) {
       {layar === 'dengar' && (
         <div className="ly-dengar" data-proses={keadaan === 'proses' || undefined}>
           <b>{keadaan === 'proses' ? 'Memproses…' : `${Math.floor(detik / 60)}:${String(detik % 60).padStart(2, '0')}`}</b>
-          <div className="ly-gelombang">{gelombang.map((h, i) => <i key={i} style={{ height: `${(1.46 + h * 22).toFixed(2)}cqw` }} />)}</div>
+          <Gelombang tinggi={keadaan === 'proses' ? 0 : gelombang} />
           {lirik && keadaan === 'dengar' && (
             <span className="ly-pil">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -109,13 +166,8 @@ function Layar({ keadaan, say, question, gelombang, detik, result, lirik }) {
         <div className="ly-skor sm-skor"><div><span>Skor akhir</span><Count to={result.score} className="ly-angka" /></div></div>
       )}
       {layar === 'qr' && (
-        <div className="ly-qr">
-          <svg viewBox="0 0 210 210">
-            <path d={QR_DOTS} />
-            {[[5, 5], [145, 5], [5, 145]].map(([x, y]) => (
-              <g key={`${x}-${y}`}><rect x={x} y={y} width="60" height="60" rx="17" fill="none" stroke="currentColor" strokeWidth="10" /><rect x={x + 16} y={y + 16} width="28" height="28" rx="9" /></g>
-            ))}
-          </svg>
+        <div className="ly-qr sm-qr">
+          <QR url={result.url} />
           <div><b>Sesi selesai</b><span>Scan untuk lihat hasilmu</span></div>
         </div>
       )}
@@ -168,7 +220,7 @@ export default function Sim() {
   const [silenceMs, setSilenceMs] = useState(1500);
   const [vision, setVision] = useState({ on: false, eye: 75, composure: 70 });
   const [logs, setLogs] = useState([]);
-  const [gelombang, setGelombang] = useState(() => Array(BAR).fill(0));
+  const [gelombang, setGelombang] = useState(0); // tinggi suara yang dihaluskan, 0..1
   const [detik, setDetik] = useState(0);
 
   const sessionRef = useRef(null);
@@ -304,7 +356,7 @@ export default function Sim() {
 
     const reset = () => {
       setLevel(0);
-      setGelombang(Array(BAR).fill(0));
+      setGelombang(0);
     };
 
     const finish = (reason) => {
@@ -336,9 +388,9 @@ export default function Sim() {
       for (const x of data) sum += x * x;
       const rms = Math.sqrt(sum / data.length);
       setLevel(rms);
-      // gelombang di layar: tiap 100 ms satu batang baru masuk dari kanan
+      // gelombang di layar: naik cepat saat bicara, turun pelan saat diam
       n += 1;
-      if (n % 2 === 0) setGelombang((g) => [...g.slice(1), tinggi(rms)]);
+      setGelombang((g) => { const h = tinggi(rms); return h > g ? g + (h - g) * 0.6 : g * 0.86; });
       const now = performance.now();
       setDetik(Math.floor((now - t0) / 1000));
       if (rms > SPEECH_LEVEL) {

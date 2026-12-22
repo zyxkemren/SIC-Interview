@@ -1,0 +1,35 @@
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+font = "Google Sans Flex:https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..800&display=swap"
+headingFont = "Google Sans Flex:https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..800&display=swap"
+baseRadius = "full"
+buttonRadius = "full"
+showWidgetBorder = false
+chartCategoricalColors = ["#2F7192", "#8F93DA", "#E1A95F", "#C3CCD2", "#D9534F"]
+
+[theme.light]
+primaryColor = "#2F6F8F"
+backgroundColor = "#F3F8FB"
+secondaryBackgroundColor = "#E7F0F5"
+textColor = "#17232A"
+borderColor = "#DCE6EB"
+
+[theme.light.sidebar]
+backgroundColor = "#E7F0F5"
+secondaryBackgroundColor = "#FFFFFF"
+
+[theme.dark]
+primaryColor = "#A9CDE3"
+backgroundColor = "#131314"
+secondaryBackgroundColor = "#1F2020"
+textColor = "#E4E2E3"
+borderColor = "#2C2E30"
+
+[theme.dark.sidebar]
+backgroundColor = "#1B1C1D"
+secondaryBackgroundColor = "#292A2B"

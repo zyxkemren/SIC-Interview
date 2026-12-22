@@ -1,21 +1,27 @@
 """Dashboard pantauan cermin kata kaca (Streamlit).
 
-Jalankan:  streamlit run app.py
+Jalankan dari akar repo Next.js:  streamlit run dashboard/app.py
 Data diambil dari Upstash Redis yang sama dengan server web. Tanpa kredensial Redis, dashboard otomatis
 memakai mode simulasi (ditandai jelas di layar).
 """
 
 import json
 import time
+from pathlib import Path
 
 import requests
 import streamlit as st
 
 import data as D
 from model_info import MODEL
-from ui import logo_svg, tampil
+from ui import pilih_sumber, tampil
 
-st.set_page_config(page_title='Pantauan cermin · kata kaca', page_icon='assets/icon.png', layout='wide', initial_sidebar_state='auto')
+# path aset dihitung dari folder file ini, karena streamlit dijalankan dari akar repo
+ASET = Path(__file__).resolve().parent / 'assets'
+IKON = str(ASET / 'icon.png')
+WANCA = str(ASET / 'wanca.png')
+
+st.set_page_config(page_title='Pantauan cermin · kata kaca', page_icon=IKON, layout='wide', initial_sidebar_state='auto')
 
 st.html('''<style>
   .block-container { padding-top: 4.2rem; padding-bottom: 4rem; max-width: 1480px; }
@@ -35,7 +41,7 @@ st.html('''<style>
   @media (prefers-reduced-motion: reduce) { .stTabs [data-baseweb="tab-panel"], [data-testid="stChatMessage"] { animation: none; } }
 </style>''')
 
-st.logo('assets/logo-teks.svg', icon_image='assets/icon.png', size='large')
+st.logo(str(ASET / 'logo-teks.svg'), icon_image=IKON, size='large')
 
 def _secrets():
     try:
@@ -82,9 +88,7 @@ def muat_riwayat(sim):
 
 # ---------- sidebar ----------
 with st.sidebar:
-    pilihan = ['Alat', 'Simulasi']
-    sumber = st.segmented_control('Sumber data', pilihan, default='Alat' if REDIS.siap else 'Simulasi', key='sumber', width='stretch')
-    sumber = sumber or 'Simulasi'
+    sumber = pilih_sumber('Alat' if REDIS.siap else 'Simulasi')
     if sumber == 'Alat' and not REDIS.siap:
         st.caption('Kredensial Redis belum diisi, jadi data alat tidak bisa dibaca. Lihat README.')
     SIM = sumber == 'Simulasi' or not REDIS.siap
@@ -205,10 +209,10 @@ with tab_w:
     kotak = st.container(height=400, border=True)
     with kotak:
         if not st.session_state.obrolan:
-            with st.chat_message('assistant', avatar='assets/wanca.png'):
+            with st.chat_message('assistant', avatar=WANCA):
                 st.markdown('Halo, aku Wanca. Mau tahu apa dari cermin hari ini?')
         for m in st.session_state.obrolan:
-            with st.chat_message(m['role'], avatar='assets/wanca.png' if m['role'] == 'assistant' else ':material/person:'):
+            with st.chat_message(m['role'], avatar=WANCA if m['role'] == 'assistant' else ':material/person:'):
                 st.markdown(m['content'])
     saran = ['Kenapa LED kuning tadi menyala?', 'Bagaimana tren skorku minggu ini?', 'Seberapa akurat model kata pengisi?']
     cols = st.columns(len(saran))
@@ -220,7 +224,7 @@ with tab_w:
         with kotak:
             with st.chat_message('user', avatar=':material/person:'):
                 st.markdown(tanya)
-            with st.chat_message('assistant', avatar='assets/wanca.png'):
+            with st.chat_message('assistant', avatar=WANCA):
                 try:
                     jawab = st.write_stream(tanya_groq(st.session_state.obrolan))
                 except requests.RequestException:

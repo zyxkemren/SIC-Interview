@@ -3,23 +3,39 @@
 Dashboard Streamlit untuk cermin latihan wawancara kata kaca: data sensor langsung, prediksi model,
 kejadian aktuator (LED), riwayat sesi, metrik model, dan asisten **Tanya Wanca**.
 
-Data dibaca dari Upstash Redis yang sama dengan server web (Next.js). Server web tidak perlu diubah.
+Folder ini ada di dalam repo Next.js, sejajar dengan `app/`:
+
+```
+repo/
+├── .streamlit/          config.toml (tema) + secrets.toml (lokal, jangan di-commit)
+├── app/                 web Next.js
+├── lib/
+└── dashboard/           dashboard ini (app.py, data.py, ui.py, assets/, requirements.txt)
+```
+
+`.streamlit/` sengaja di akar repo: Streamlit Community Cloud menjalankan app dari akar repo, jadi config dan
+secrets dibaca dari sana. Vercel mengabaikan folder `dashboard/` dan `.streamlit/`.
+
+Data dibaca dari Upstash Redis yang sama dengan server web. Server web tidak perlu diubah.
 Tanpa kredensial Redis, dashboard otomatis jalan di **mode simulasi** dan menandainya di layar.
 
 ## Jalankan lokal
 
+Dari akar repo (bukan dari dalam `dashboard/`):
+
 ```bash
-pip install -r requirements.txt
+pip install -r dashboard/requirements.txt
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # isi kalau mau data asli
-streamlit run app.py
+streamlit run dashboard/app.py
 ```
 
 Butuh Streamlit 1.69 atau lebih baru (komponen v2: grafik berjalan tanpa berkedip).
 
 ## Deploy ke Streamlit Community Cloud
 
-1. Taruh folder ini sebagai repo GitHub sendiri (file `app.py` di akar repo).
-2. share.streamlit.io → Create app → pilih repo, main file `app.py`.
+1. Push repo Next.js seperti biasa (folder `dashboard/` dan `.streamlit/` ikut).
+2. share.streamlit.io → Create app → pilih repo yang sama, main file path `dashboard/app.py`.
+   `dashboard/requirements.txt` otomatis dipakai.
 3. Advanced settings → Secrets: tempel isi `secrets.toml.example` yang sudah diisi.
 4. Pakai token Upstash **read-only** kalau ada; dashboard hanya membaca.
 
@@ -62,6 +78,6 @@ data dashboard saat itu, dan Wanca diminta hanya menjawab dari data itu. Tanpa k
 - `data.py`: baca Redis, normalisasi telemetri, kejadian aktuator, simulasi
 - `ui.py`: komponen tampilan + semua animasi (grafik berjalan, LED, maskot, angka menghitung)
 - `model_info.py`: metrik model di tab Model ML (ganti `[ISI]` dengan angka dari Edge Impulse)
-- `.streamlit/config.toml`: tema terang/gelap kata kaca
+- `../.streamlit/config.toml` (akar repo): tema terang/gelap kata kaca
 
 © alba membantai

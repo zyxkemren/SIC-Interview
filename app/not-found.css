@@ -18,9 +18,11 @@
 @media (max-height: 480px) { .nf-angka { --f: 32dvh; } .nf.hm main { padding: 0 0 8px; gap: 4px; } .nf-tombol { margin-top: 2px; } .nf-pantul { margin-top: .02em !important; } .nf-pantul { height: .16em; } .nf .hm-btn { min-height: 46px; border-radius: 23px; } }
 
 @keyframes nf-angka { from { opacity: 0; transform: translateY(.12em); filter: blur(22px); } 60% { filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
-/* maskot sudah ada di tempatnya sejak awal: tidak muncul, geser, putar, atau memantul */
+/* maskot sudah di tempatnya sejak awal: hanya muncul dari blur ke jelas seperti angka 4, tanpa geser, putar, atau pantul */
+@keyframes nf-datang { from { opacity: 0; filter: blur(22px); } 60% { filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
 @media (prefers-reduced-motion: no-preference) {
   .nf-angka > .nf-baris span { animation: nf-angka 1.2s cubic-bezier(.2,.6,.2,1) .1s backwards; } .nf-angka > .nf-baris span:last-child { animation-delay: .25s; }
+  .nf-angka > .nf-baris i { animation: nf-datang 1.2s cubic-bezier(.2,.6,.2,1) .18s backwards; }
   .nf-pantul { animation: hm-pantul 1.6s ease-in-out .9s backwards; }
   .nf-teks > * { animation: hm-naik 1.1s ease-out .7s backwards; } .nf-teks > :nth-child(2) { animation-delay: .82s; } .nf-teks > :nth-child(3) { animation-delay: .94s; }
 }

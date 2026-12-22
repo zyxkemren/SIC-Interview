@@ -206,6 +206,13 @@ dl.info { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin:
 @keyframes frost { 0% { opacity: 0; filter: blur(14px); transform: translateY(10px) scale(.985); } 55% { opacity: .85; filter: blur(3px); } 100% { opacity: 1; filter: blur(0); transform: none; } }
 .kk:not(.muncul) .frost { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .kk *, .kk *::before, .kk *::after { animation: none !important; transition: none !important; } }
+
+/* tombol sumber data: sama dengan desain canvas */
+.lbl { margin-bottom: 8px; font-size: 12.5px; line-height: 16px; font-weight: 700; letter-spacing: .02em; color: var(--mut); }
+.seg { display: flex; padding: 4px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); }
+.seg button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--mut); font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; transition: background-color .35s var(--ease), color .35s var(--ease); }
+.seg button[aria-checked='true'] { background: var(--card); color: var(--ink); }
+.seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 ''' + A['keyframes']
 
 CSS = CSS.replace('__BUTIR__', A['butir'])
@@ -528,9 +535,31 @@ function munculModel(akar) {
   });
 }
 
+/* ================= tombol sumber data ================= */
+function bangunSumber(akar) {
+  akar.innerHTML = `<div class="lbl" id="lbl-sumber">SUMBER DATA</div><div class="seg" role="radiogroup" aria-labelledby="lbl-sumber"><button type="button" role="radio" data-v="Alat">Alat</button><button type="button" role="radio" data-v="Simulasi">Simulasi</button></div>`;
+}
+function isiSumber(akar, d, st) {
+  if (st.tunggu && st.tunggu !== d.pilih) return; // klik belum diproses server
+  st.tunggu = null;
+  for (const b of akar.querySelectorAll('.seg button')) b.setAttribute('aria-checked', String(b.dataset.v === d.pilih));
+}
+function hidupSumber(akar, st, setStateValue) {
+  const seg = akar.querySelector('.seg');
+  const pilih = (v) => {
+    for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
+    st.tunggu = v;
+    setStateValue('sumber', v);
+  };
+  const klik = (e) => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-checked') !== 'true') pilih(b.dataset.v); };
+  const kunci = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const lain = [...seg.querySelectorAll('button')].find((b) => b.getAttribute('aria-checked') !== 'true'); lain.focus(); pilih(lain.dataset.v); } };
+  seg.addEventListener('click', klik); seg.addEventListener('keydown', kunci);
+  return () => { seg.removeEventListener('click', klik); seg.removeEventListener('keydown', kunci); };
+}
+
 /* ================= pemasangan ================= */
 export default function (component) {
-  const { data, parentElement } = component;
+  const { data, parentElement, setStateValue } = component;
   const host = parentElement.host || parentElement;
   let akar = parentElement.querySelector('.kk');
   if (!akar) { akar = document.createElement('div'); akar.className = 'kk'; parentElement.appendChild(akar); }
@@ -541,10 +570,11 @@ export default function (component) {
     st = { view, sidik };
     ST.set(akar, st);
     akar.classList.remove('muncul');
-    ({ status: bangunStatus, kepala: bangunKepala, langsung: bangunLangsung, riwayat: bangunRiwayat, model: bangunModel }[view])(akar, data);
+    ({ sumber: bangunSumber, status: bangunStatus, kepala: bangunKepala, langsung: bangunLangsung, riwayat: bangunRiwayat, model: bangunModel }[view])(akar, data);
   }
   akar.dataset.dark = gelap(host) ? '1' : '0';
   akar.classList.toggle('gerak', !kurang());
+  if (view === 'sumber') isiSumber(akar, data, st);
   if (view === 'status') isiStatus(akar, data, st);
   if (view === 'kepala') isiKepala(akar, data, st);
   if (view === 'langsung') isiLangsung(akar, data, st);
@@ -555,7 +585,7 @@ export default function (component) {
   });
   io.observe(akar);
   const tema = setInterval(() => { akar.dataset.dark = gelap(host) ? '1' : '0'; }, 1500);
-  const henti = view === 'status' ? hidupStatus(akar, st) : view === 'kepala' ? hidupKepala(akar, st) : view === 'langsung' ? hidupLangsung(akar, st) : () => {};
+  const henti = view === 'sumber' ? hidupSumber(akar, st, setStateValue) : view === 'status' ? hidupStatus(akar, st) : view === 'kepala' ? hidupKepala(akar, st) : view === 'langsung' ? hidupLangsung(akar, st) : () => {};
   return () => { io.disconnect(); clearInterval(tema); henti(); };
 }
 '''
@@ -567,6 +597,15 @@ _komponen = st.components.v2.component('katakaca.ui', html='', css=CSS, js=JS)
 
 def tampil(view, key, **data):
     return _komponen(key=key, data={'view': view, **data})
+
+
+def pilih_sumber(default):
+    """Tombol Alat/Simulasi seperti desain canvas. Mengembalikan pilihan saat ini."""
+    nilai = st.session_state.get('_sumber', default)
+    hasil = _komponen(key='kk-sumber', data={'view': 'sumber', 'pilih': nilai}, default={'sumber': nilai}, on_sumber_change=lambda: None)
+    nilai = getattr(hasil, 'sumber', None) or nilai
+    st.session_state['_sumber'] = nilai
+    return nilai
 
 
 def logo_svg():

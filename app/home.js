@@ -369,22 +369,20 @@ const KARAKTER = [
 const POTONGAN = [[24, 0], [7, 1], [22, 0], [5, 2], [14, 0], [11, 1], [5, 2], [12, 0]];
 const acak = (a, b) => a + Math.random() * (b - a);
 
-export function KontakMata() {
-  const akar = useRef(null);
-  const [fokus, setFokus] = useState(null);
-
+/* menghidupkan semua .mk di dalam `akar`: melirik kursor, berkedip, dan bereaksi sesuai data-sifat */
+function useKarakter(akar) {
   useEffect(() => {
     if (reduced()) return;
     const berhenti = pakaiKursor();
     const muka = [...akar.current.querySelectorAll('.mk')].map((svg, i) => ({
       svg,
-      sifat: KARAKTER[i].sifat,
+      sifat: svg.dataset.sifat,
       badan: svg.querySelector('.mk-badan'),
       wajah: svg.querySelector('.mk-wajah'),
       mata: [...svg.querySelectorAll('.mk-mata')],
       x: 0, y: 0, miring: 0, geser: 0, buka: 1, besar: 1,
       kedipLagi: performance.now() + acak(700, 2600), kedip: 0, ganda: false,
-      arah: i % 2 ? 1 : -1, gantiArah: 0, intip: 0, intipLagi: 0,
+      arah: i % 2 ? 1 : -1, gantiArah: 0, cx: 0, cy: 0, intip: 0, intipLagi: 0,
       kaget: 0, mood: '',
     }));
 
@@ -431,6 +429,15 @@ export function KontakMata() {
           } else {
             tx = m.arah * 56;
           }
+        } else if (m.sifat === 'cari') {
+          // tersesat (halaman 404): celingukan ke segala arah, lega begitu ada yang datang
+          if (aktif) { tx = nx * 54; ty = ny * 46; } else {
+            if (t > m.gantiArah) { m.gantiArah = t + acak(500, 1500); m.cx = acak(-56, 56); m.cy = acak(-40, 44); }
+            tx = m.cx;
+            ty = m.cy;
+            condong = m.cx / 70;
+          }
+          if (dekat) mood = 'senang';
         } else {
           // kurang pede: melihat ke bawah, baru mengangkat muka kalau didekati
           tx = aktif ? nx * 20 : Math.sin(t / 2600) * 9;
@@ -469,31 +476,55 @@ export function KontakMata() {
       berhenti();
       muka.forEach((m) => m.svg.removeEventListener('pointerdown', kaget));
     };
-  }, []);
+  }, [akar]);
+}
+
+function Muka({ sifat, delay = 0 }) {
+  return (
+    <svg className={`mk ${sifat}`} data-sifat={sifat} viewBox="0 0 380 380" aria-hidden="true">
+      <g className="mk-badan">
+        <path className="m3big" d={SH.cookie9} style={{ animationDelay: `${delay}s` }} />
+        <g className="mk-wajah">
+          <ellipse className="mk-pipi" cx="108" cy="224" rx="19" ry="13" /><ellipse className="mk-pipi" cx="272" cy="224" rx="19" ry="13" />
+          {[142, 238].map((x) => (
+            <g key={x} transform={`translate(${x} 180)`}>
+              <g className="mk-mata"><ellipse rx="17" ry="26" /></g>
+              <path className="mk-senyum" d="M-22 9 Q0 -24 22 9" />
+            </g>
+          ))}
+          <path className="mk-mulut senang" d="M160 226 Q190 258 220 226" />
+          <path className="mk-mulut malu" d="M168 238 q11 -11 22 0 t22 0" />
+          <path className="mk-mulut lega" d="M172 230 Q190 246 208 230" />
+          <ellipse className="mk-mulut kaget" cx="190" cy="240" rx="14" ry="17" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/* angka 404: nolnya karakter yang tersesat, dan di pantulannya dia tidak kelihatan */
+export function Angka404() {
+  const akar = useRef(null);
+  useKarakter(akar);
+  return (
+    <div className="nf-angka" ref={akar} aria-hidden="true">
+      <div className="nf-baris"><span>4</span><i className="a2"><Muka sifat="cari" /></i><span>4</span></div>
+      <div className="nf-pantul"><div className="nf-baris"><span>4</span><i /><span>4</span></div></div>
+    </div>
+  );
+}
+
+export function KontakMata() {
+  const akar = useRef(null);
+  const [fokus, setFokus] = useState(null);
+  useKarakter(akar);
 
   return (
     <div className="mk-semua" ref={akar} data-fokus={fokus ?? undefined}>
       <div className="mk-baris">
         {KARAKTER.map((k, i) => (
           <div key={k.sifat} className={`mk-orang k${i}`} onPointerEnter={() => setFokus(i)} onPointerLeave={() => setFokus(null)}>
-            <svg className={`mk ${k.sifat}`} viewBox="0 0 380 380" aria-hidden="true">
-              <g className="mk-badan">
-                <path className="m3big" d={SH.cookie9} style={{ animationDelay: `${-i * 8}s` }} />
-                <g className="mk-wajah">
-                  <ellipse className="mk-pipi" cx="108" cy="224" rx="19" ry="13" /><ellipse className="mk-pipi" cx="272" cy="224" rx="19" ry="13" />
-                  {[142, 238].map((x) => (
-                    <g key={x} transform={`translate(${x} 180)`}>
-                      <g className="mk-mata"><ellipse rx="17" ry="26" /></g>
-                      <path className="mk-senyum" d="M-22 9 Q0 -24 22 9" />
-                    </g>
-                  ))}
-                  <path className="mk-mulut senang" d="M160 226 Q190 258 220 226" />
-                  <path className="mk-mulut malu" d="M168 238 q11 -11 22 0 t22 0" />
-                  <path className="mk-mulut lega" d="M172 230 Q190 246 208 230" />
-                  <ellipse className="mk-mulut kaget" cx="190" cy="240" rx="14" ry="17" />
-                </g>
-              </g>
-            </svg>
+            <Muka sifat={k.sifat} delay={-i * 8} />
             <b>{k.persen}%</b><span>{k.label}</span>
           </div>
         ))}

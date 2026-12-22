@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../r/[id]/parts';
 import { Count, Motion, ScrollFade } from '../r/[id]/ui';
-import { QR_DOTS } from '@/lib/ui/layar';
+import { useTiltKaca } from '@/lib/ui/tilt';
 import { SH } from '@/lib/ui/shapes';
 import '../r/result.css';
 import '../home.css';
@@ -229,6 +229,8 @@ export default function Sim() {
   const fillersRef = useRef([]);
   const settingsRef = useRef({});
   const logId = useRef(0);
+  const kacaRef = useRef(null);
+  useTiltKaca(kacaRef);
   settingsRef.current = { auto, silenceMs, vision, key };
 
   const log = (s) => {
@@ -463,9 +465,9 @@ export default function Sim() {
       <main className="kk-cols sm-cols">
         {/* kiri: diam, tidak ikut di-scroll */}
         <section className="kk-left sm-kiri" aria-label="Layar cermin dan percakapan">
-          <div className="hm-layar sm-kaca o1 frost" style={{ '--i': 1 }} role="status" aria-live="polite">
+          <div className="hm-layar sm-kaca kc-tilt o1 frost" ref={kacaRef} style={{ '--i': 1 }} role="status" aria-live="polite">
             <span className="kc-warna" /><span className="kc-sorot" /><span className="kc-kilau sm-kilau" />
-            <span className="kc-butir" /><span className="kc-tepi" />
+            <span className="kc-glow" /><span className="kc-butir" /><span className="kc-tepi" />
             <div className="kc-isi">
               <Layar keadaan={keadaan} say={say} question={question} gelombang={gelombang} detik={detik} result={result} lirik={vision.on && vision.eye < 60} />
             </div>

@@ -248,3 +248,14 @@
   @supports (animation-timeline: view()) { .hm-hp { animation: hm-hp linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; } }
 }
 @media print { .hm-alat, .hm-hp { display: none; } }
+
+/* kaca layar: saat di-hover terdorong sedikit ke belakang di titik kursor, dan menyala di sekitar kursornya */
+.kc-tilt { --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 50%; --dx: 0; --dy: 0; --nyala: rgba(150,200,228,.55);
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--ts, 1));
+  transition: transform .7s var(--spring, cubic-bezier(.3,1.35,.5,1)), box-shadow .6s ease; }
+.kc-tilt[data-hover] { --ts: .982; transition: transform .25s ease-out, box-shadow .35s ease;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.45), calc(var(--dx) * 22px) calc(var(--dy) * 22px) 56px -10px var(--nyala), calc(var(--dx) * 8px) calc(var(--dy) * 8px) 22px -6px var(--nyala); }
+.kc-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  background: radial-gradient(240px circle at var(--gx) var(--gy), rgba(255,255,255,.42), rgba(255,255,255,.12) 45%, transparent 72%); }
+.kc-tilt[data-hover] .kc-glow { opacity: 1; }
+@media (prefers-color-scheme: dark) { .kc-tilt { --nyala: rgba(127,185,218,.4); } }

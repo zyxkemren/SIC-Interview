@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SH } from '@/lib/ui/shapes';
 import { QR_DOTS, WAVE } from '@/lib/ui/layar';
 import { Count } from './r/[id]/ui';
+import { useTiltKaca } from '@/lib/ui/tilt';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -339,6 +340,8 @@ export function Sesi() {
     return () => clearTimeout(t);
   }, [auto, step]);
 
+  const layar = useRef(null);
+  useTiltKaca(layar);
   const pilih = (i) => {
     dipilih.current = true;
     setAuto(false);
@@ -354,7 +357,7 @@ export function Sesi() {
           </button>
         ))}
       </div>
-      <div className="hm-layar" aria-hidden="true"><Kaca step={step} /></div>
+      <div className="hm-layar kc-tilt" ref={layar} aria-hidden="true"><Kaca step={step} /></div>
     </div>
   );
 }

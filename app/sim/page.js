@@ -5,10 +5,123 @@
 // jawaban langsung dikirim, klip "Oke." diputar, dan pertanyaan berikutnya menyusul.
 
 import { useEffect, useRef, useState } from 'react';
+import { Brand } from '../r/[id]/parts';
+import { Count, Motion } from '../r/[id]/ui';
+import { SH } from '@/lib/ui/shapes';
+import '../r/result.css';
+import '../home.css';
+import './sim.css';
 
 const SPEECH_LEVEL = 0.02; // ambang RMS (0–1) dianggap bicara; naikkan kalau ruangan bising
 const NO_SPEECH_MS = 12000; // tidak bicara sama sekali selama ini → kirim kosong
 const MAX_ANSWER_MS = 120000;
+const BAR = 32; // jumlah batang gelombang di layar cermin
+
+const kurang = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tinggi = (rms) => Math.min(1, Math.sqrt(rms * 14)); // RMS mic → 0..1 untuk tampilan
+
+const Ikon = ({ children, size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+
+/* ---------- Wanca: maskot yang bereaksi sesuai keadaan cermin ---------- */
+function Wanca({ keadaan, level = 0 }) {
+  const svg = useRef(null);
+  const mata = useRef(null);
+  // mata melirik ke arah kursor (kecuali saat berpikir, matanya ke atas)
+  useEffect(() => {
+    if (kurang()) return;
+    let raf = 0;
+    let tx = 0, ty = 0, x = 0, y = 0;
+    const gerak = (e) => {
+      const b = svg.current?.getBoundingClientRect();
+      if (!b) return;
+      tx = Math.max(-1, Math.min(1, (e.clientX - (b.left + b.width / 2)) / 320)) * 30;
+      ty = Math.max(-1, Math.min(1, (e.clientY - (b.top + b.height / 2)) / 280)) * 22;
+    };
+    const tick = () => {
+      x += (tx - x) * 0.12;
+      y += (ty - y) * 0.12;
+      if (mata.current) mata.current.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener('pointermove', gerak);
+    raf = requestAnimationFrame(tick);
+    return () => { window.removeEventListener('pointermove', gerak); cancelAnimationFrame(raf); };
+  }, []);
+  return (
+    <svg ref={svg} className="sm-wanca" data-k={keadaan} viewBox="0 0 380 380" aria-hidden="true" style={{ '--lv': level.toFixed(3) }}>
+      <g className="sm-w-badan">
+        <path className="m3big" d={SH.cookie9} />
+        <g className="sm-w-muka">
+          <g ref={mata}>
+            <g className="sm-w-mata">
+              <ellipse cx="142" cy="180" rx="17" ry="26" /><ellipse cx="238" cy="180" rx="17" ry="26" />
+            </g>
+            <path className="sm-w-senyum" d="M120 189 Q142 156 164 189 M216 189 Q238 156 260 189" />
+          </g>
+          <ellipse className="sm-w-pipi" cx="104" cy="228" rx="19" ry="12" /><ellipse className="sm-w-pipi" cx="276" cy="228" rx="19" ry="12" />
+          <ellipse className="sm-w-mulut" cx="190" cy="240" rx="20" ry="16" />
+          <path className="sm-w-garis" d="M170 236 Q190 252 210 236" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- layar di dalam cermin: meniru tampilan ESP32 ---------- */
+function Layar({ keadaan, question, gelombang, detik, result }) {
+  return (
+    <div className="sm-ly" key={keadaan} data-k={keadaan}>
+      <div className="sm-ly-atas">
+        <span className="sm-ly-titik" />
+        <b>{{ siap: 'Siap', bicara: 'Wanca bertanya', dengar: 'Mendengarkan', proses: 'Berpikir', selesai: 'Sesi selesai', error: 'Ada kendala' }[keadaan]}</b>
+        {question && keadaan !== 'selesai' ? <span className="sm-ly-no">{question.final ? 'Penutup' : `#${question.index}`}</span> : <span />}
+      </div>
+      {keadaan === 'dengar' ? (
+        <div className="sm-ly-dengar">
+          <b>{`${Math.floor(detik / 60)}:${String(detik % 60).padStart(2, '0')}`}</b>
+          <div className="sm-ly-gel">{gelombang.map((h, i) => <i key={i} style={{ '--h': h.toFixed(3) }} />)}</div>
+        </div>
+      ) : keadaan === 'selesai' && result ? (
+        <div className="sm-ly-skor"><span>Skor akhir</span><Count to={result.score} className="sm-ly-angka" /><small>Scan QR di alat untuk lihat hasilnya</small></div>
+      ) : (
+        <div className="sm-ly-maskot"><Wanca keadaan={keadaan} /></div>
+      )}
+    </div>
+  );
+}
+
+/* kalimat muncul kata demi kata, dari buram ke jelas */
+function Kalimat({ teks }) {
+  return (
+    <p className="sm-kalimat" key={teks}>
+      {teks.split(' ').map((k, i) => <span key={i} style={{ '--i': Math.min(i, 40) }}>{k} </span>)}
+    </p>
+  );
+}
+
+function Saklar({ label, checked, onChange, ket }) {
+  return (
+    <label className="sm-saklar">
+      <span><b>{label}</b>{ket && <small>{ket}</small>}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <i aria-hidden="true" />
+    </label>
+  );
+}
+
+function Geser({ label, nilai, min, max, step = 1, value, onChange, disabled }) {
+  return (
+    <label className="sm-geser" data-off={disabled || undefined}>
+      <span><b>{label}</b><output>{nilai}</output></span>
+      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(+e.target.value)}
+        style={{ '--p': `${((value - min) / (max - min)) * 100}%` }} />
+    </label>
+  );
+}
+
+const TAHAP = [['job', 'Sebut posisi'], ['answer', 'Wawancara'], ['done', 'Selesai']];
 
 export default function Sim() {
   const [key, setKey] = useState('');
@@ -23,16 +136,23 @@ export default function Sim() {
   const [auto, setAuto] = useState(true);
   const [silenceMs, setSilenceMs] = useState(1500);
   const [vision, setVision] = useState({ on: false, eye: 75, composure: 70 });
-  const [logText, setLogText] = useState('');
+  const [logs, setLogs] = useState([]);
+  const [gelombang, setGelombang] = useState(() => Array(BAR).fill(0));
+  const [detik, setDetik] = useState(0);
 
   const sessionRef = useRef(null);
   const phaseRef = useRef('idle');
   const recRef = useRef(null);
   const fillersRef = useRef([]);
   const settingsRef = useRef({});
+  const logId = useRef(0);
   settingsRef.current = { auto, silenceMs, vision, key };
 
-  const log = (s) => setLogText((t) => `${new Date().toLocaleTimeString()} ${s}\n${t}`.slice(0, 6000));
+  const log = (s) => {
+    logId.current += 1;
+    const id = logId.current;
+    setLogs((l) => [{ id, t: new Date().toLocaleTimeString('id-ID', { hour12: false }).replace(/\./g, ':'), s }, ...l].slice(0, 80));
+  };
 
   useEffect(() => {
     try {
@@ -71,11 +191,11 @@ export default function Sim() {
     setSay(d.say.text);
     setStatus('Wanca berbicara');
     const a = new Audio(d.say.url);
-    a.onplaying = () => tEnd && log(`⏱ jeda dari selesai bicara → suara pertanyaan: ${((performance.now() - tEnd) / 1000).toFixed(1)} dtk`);
+    a.onplaying = () => tEnd && log(`jeda dari selesai bicara → suara pertanyaan: ${((performance.now() - tEnd) / 1000).toFixed(1)} dtk`);
     a.onended = () => {
       if (phaseRef.current === 'done') return setStatus('selesai');
       if (settingsRef.current.auto) listen();
-      else setStatus('tekan 🎙️ untuk menjawab');
+      else setStatus('tekan tombol mic untuk menjawab');
     };
     a.onerror = () => log('audio gagal diputar');
     a.play().catch((e) => log(`audio: ${e.message}`));
@@ -95,6 +215,7 @@ export default function Sim() {
       handle(d);
     } catch (err) {
       setSay(`Error: ${err.message}`);
+      setStatus('error');
     }
   }
 
@@ -125,7 +246,14 @@ export default function Sim() {
   /** Rekam + deteksi selesai bicara (meniru yang nanti dilakukan ESP32-S3). */
   async function listen() {
     if (recRef.current) return;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (err) {
+      log(`mic tidak bisa dipakai: ${err.message}`);
+      setStatus('error');
+      return;
+    }
     const ctx = new AudioContext();
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -141,6 +269,12 @@ export default function Sim() {
     let quietSince = performance.now();
     const t0 = performance.now();
     let finished = false;
+    let n = 0;
+
+    const reset = () => {
+      setLevel(0);
+      setGelombang(Array(BAR).fill(0));
+    };
 
     const finish = (reason) => {
       if (finished) return;
@@ -151,7 +285,7 @@ export default function Sim() {
         stream.getTracks().forEach((t) => t.stop());
         ctx.close();
         recRef.current = null;
-        setLevel(0);
+        reset();
         if (!heard) {
           log('tidak ada suara → kirim kosong');
           send(new Blob([]), 'audio/wav', tEnd);
@@ -171,7 +305,11 @@ export default function Sim() {
       for (const x of data) sum += x * x;
       const rms = Math.sqrt(sum / data.length);
       setLevel(rms);
+      // gelombang di layar: tiap 100 ms satu batang baru masuk dari kanan
+      n += 1;
+      if (n % 2 === 0) setGelombang((g) => [...g.slice(1), tinggi(rms)]);
       const now = performance.now();
+      setDetik(Math.floor((now - t0) / 1000));
       if (rms > SPEECH_LEVEL) {
         loudSince ||= now;
         quietSince = 0;
@@ -187,7 +325,7 @@ export default function Sim() {
 
     rec.start();
     recRef.current = {
-      stop: () => finish('👍'),
+      stop: () => finish('tombol'),
       // dipakai saat kirim poster: hentikan rekaman tanpa mengirim audio
       cancel: () => {
         finished = true;
@@ -196,11 +334,12 @@ export default function Sim() {
           stream.getTracks().forEach((t) => t.stop());
           ctx.close();
           recRef.current = null;
-          setLevel(0);
+          reset();
         };
         rec.stop();
       },
     };
+    setDetik(0);
     setStatus('mendengarkan…');
   }
 
@@ -221,67 +360,134 @@ export default function Sim() {
 
   const inSession = sessionId && phase !== 'done' && phase !== 'idle';
   const listening = status === 'mendengarkan…';
+  const processing = status === 'memproses…';
+  const keadaan = status === 'error' ? 'error'
+    : listening ? 'dengar'
+      : processing ? 'proses'
+        : status === 'Wanca berbicara' ? 'bicara'
+          : phase === 'done' ? 'selesai' : 'siap';
+  const lv = tinggi(level);
+  const tahapKe = TAHAP.findIndex(([p]) => p === phase);
 
   return (
-    <main className="sim">
-      <div>
-        <div className="mirror">
-          <div className="eyebrow">
-            {status}
-            {question ? ` · pertanyaan ${question.index}${question.final ? ' (penutup)' : ''}` : ''}
-          </div>
-          <div className="say">{say}</div>
-          <div>
-            <div className="bar" style={{ marginBottom: 10 }}>
-              <i style={{ width: `${Math.min(100, level * 1000)}%`, background: listening ? '#8bd6a2' : '#555' }} />
+    <div className="kk hm sm" data-k={keadaan}>
+      <div className="kk-bg" aria-hidden="true" />
+      <header className="kk-header hm-header frost" style={{ '--i': 0 }}>
+        <Brand />
+        <span className="sm-pil"><span className="sm-pil-titik" />Simulator cermin</span>
+      </header>
+
+      <main className="sm-grid">
+        {/* ---------- kiri: cermin dan percakapan ---------- */}
+        <section className="sm-kiri" aria-label="Cermin">
+          <div className="sm-alat o1 frost" style={{ '--i': 1 }}>
+            <div className="sm-bingkai">
+              <span className="sm-kamera" />
+              <div className="sm-kaca">
+                <span className="kc-warna" /><span className="kc-sorot" />
+                <svg className="kc-orang sm-orang" viewBox="0 0 200 200" aria-hidden="true"><ellipse cx="100" cy="86" rx="33" ry="40" /><path d="M10 204 C 14 150 54 132 100 132 C 146 132 186 150 190 204 Z" /></svg>
+                <span className="kc-kilau sm-kilau" />
+                <span className="kc-butir" /><span className="kc-tepi" />
+                <div className="sm-layar" role="status" aria-live="polite">
+                  <Layar keadaan={keadaan} question={question} gelombang={gelombang} detik={detik} result={result} />
+                </div>
+              </div>
+              <span className="sm-led" data-on={listening || undefined} style={{ '--lv': lv.toFixed(3) }} />
             </div>
-            {caption && <div className="muted">“{caption}”</div>}
+          </div>
+
+          <div className="sm-obrolan o4 kk-card frost" style={{ '--i': 2 }}>
+            <ol className="sm-tahap" aria-label="Tahap sesi">
+              {TAHAP.map(([p, nama], i) => (
+                <li key={p} data-aktif={i === tahapKe || undefined} data-lewat={(tahapKe > i) || undefined}><i />{nama}</li>
+              ))}
+            </ol>
+            <div className="sm-pesan wanca">
+              <span className="sm-avatar"><Wanca keadaan={keadaan === 'dengar' ? 'siap' : keadaan} /></span>
+              <div>
+                <small>Wanca{question && phase !== 'done' ? ` · ${question.final ? 'pertanyaan penutup' : `pertanyaan ${question.index}`}` : ''}</small>
+                <Kalimat teks={say} />
+              </div>
+            </div>
+            {(caption || listening) && (
+              <div className="sm-pesan kamu">
+                <div>
+                  <small>Kamu</small>
+                  {caption ? <Kalimat teks={`“${caption}”`} /> : <p className="sm-kalimat sm-titik"><i /><i /><i /></p>}
+                </div>
+              </div>
+            )}
             {result && (
-              <div style={{ marginTop: 8 }}>
-                <span style={{ fontSize: '2.4rem', fontWeight: 500 }}>{result.score}</span>{' '}
-                <a href={result.url} target="_blank" rel="noreferrer">lihat hasil</a>
+              <div className="sm-hasil">
+                <div><small>Skor akhir</small><Count to={result.score} className="sm-hasil-angka" /></div>
+                <a href={result.url} target="_blank" rel="noreferrer" className="kk-btn primary" data-ripple>
+                  Lihat hasil
+                  <Ikon size={18}><path d="M7 17 17 7M8 7h9v9" /></Ikon>
+                </a>
               </div>
             )}
           </div>
-        </div>
-        <p className="muted">
-          Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.
-        </p>
-      </div>
+        </section>
 
-      <aside className="panel">
-        <fieldset>
-          <legend>Kunci perangkat (DEVICE_KEY)</legend>
-          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="kosongkan kalau belum diset" />
-          <button onClick={start} disabled={listening}>▶ Mulai sesi</button>
-        </fieldset>
-        <fieldset>
-          <legend>Menjawab</legend>
-          <label><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> otomatis (tanpa tombol)</label>
-          <label>
-            dianggap selesai setelah diam {(silenceMs / 1000).toFixed(1)} dtk
-            <input type="range" min="800" max="3000" step="100" value={silenceMs} onChange={(e) => setSilenceMs(+e.target.value)} />
-          </label>
-          {listening ? (
-            <button className="rec" onClick={() => recRef.current?.stop()}>👍 Selesai menjawab sekarang</button>
-          ) : (
-            <button onClick={listen} disabled={!inSession || status === 'memproses…'}>🎙️ Mulai bicara</button>
-          )}
-          <label className="btn" style={{ opacity: phase === 'job' ? 1 : 0.4 }}>
-            🖼️ Kirim foto poster
-            <input type="file" accept="image/*" hidden disabled={phase !== 'job'} onChange={sendPoster} />
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>Data kamera palsu (seolah dari ESP32-CAM)</legend>
-          <label><input type="checkbox" checked={vision.on} onChange={(e) => setVision({ ...vision, on: e.target.checked })} /> kirim data visi</label>
-          <label>kontak mata {vision.eye}%<br />
-            <input type="range" min="0" max="100" value={vision.eye} onChange={(e) => setVision({ ...vision, eye: +e.target.value })} /></label>
-          <label>ketenangan {vision.composure}<br />
-            <input type="range" min="0" max="100" value={vision.composure} onChange={(e) => setVision({ ...vision, composure: +e.target.value })} /></label>
-        </fieldset>
-        <pre className="log">{logText}</pre>
-      </aside>
-    </main>
+        {/* ---------- kanan: kontrol ---------- */}
+        <section className="sm-kanan" aria-label="Kontrol simulator">
+          <div className="sm-kartu o2 kk-card frost" style={{ '--i': 2 }}>
+            <h2><svg viewBox="0 0 380 380" className="sm-bentuk a0" aria-hidden="true"><path className="m3" d={SH.cookie9} /></svg>Sesi</h2>
+            <label className="sm-isian">
+              <span>Kunci perangkat (DEVICE_KEY)</span>
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Kosongkan kalau belum diset" autoComplete="off" />
+            </label>
+            <button type="button" className="kk-btn primary sm-mulai" onClick={start} disabled={listening || processing} data-ripple>
+              <Ikon><path d="M7 5v14l11-7Z" fill="currentColor" /></Ikon>
+              {inSession ? 'Ulang dari awal' : 'Mulai sesi'}
+            </button>
+          </div>
+
+          <div className="sm-kartu o3 kk-card frost" style={{ '--i': 3 }}>
+            <h2><svg viewBox="0 0 380 380" className="sm-bentuk a1" aria-hidden="true"><path className="m3" d={SH.clover4} style={{ animationDelay: '-3s' }} /></svg>Menjawab</h2>
+            <div className="sm-mic-baris">
+              <button type="button" className="sm-mic" data-on={listening || undefined} style={{ '--lv': lv.toFixed(3) }}
+                onClick={() => (listening ? recRef.current?.stop() : listen())} disabled={!listening && (!inSession || processing)}
+                aria-label={listening ? 'Selesai menjawab sekarang' : 'Mulai bicara'}>
+                <span className="sm-mic-halo" /><span className="sm-mic-halo dua" />
+                {listening
+                  ? <Ikon size={28}><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" /></Ikon>
+                  : <Ikon size={28}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Ikon>}
+              </button>
+              <div>
+                <b>{listening ? 'Mendengarkan…' : processing ? 'Mengirim jawaban…' : status === 'Wanca berbicara' ? 'Wanca sedang bicara' : inSession ? 'Siap mendengar' : 'Mulai sesi dulu'}</b>
+                <small>{listening ? 'Tekan untuk selesai sekarang' : auto ? 'Mic menyala sendiri setelah Wanca bertanya' : 'Tekan untuk mulai menjawab'}</small>
+              </div>
+            </div>
+            <Saklar label="Otomatis" ket="Tanpa tombol, seperti di alat" checked={auto} onChange={setAuto} />
+            <Geser label="Dianggap selesai setelah diam" nilai={`${(silenceMs / 1000).toFixed(1).replace('.', ',')} dtk`} min={800} max={3000} step={100} value={silenceMs} onChange={setSilenceMs} />
+            <label className="kk-btn sm-poster" data-off={phase !== 'job' || undefined}>
+              <Ikon><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></Ikon>
+              Kirim foto poster lowongan
+              <input type="file" accept="image/*" hidden disabled={phase !== 'job'} onChange={sendPoster} />
+            </label>
+          </div>
+
+          <div className="sm-kartu o5 kk-card frost" style={{ '--i': 4 }}>
+            <h2><svg viewBox="0 0 380 380" className="sm-bentuk a2" aria-hidden="true"><path className="m3" d={SH.gem} style={{ animationDelay: '-6s' }} /></svg>Kamera palsu</h2>
+            <p className="sm-ket">Data seolah dari ESP32-CAM, dikirim bersama tiap jawaban.</p>
+            <Saklar label="Kirim data kamera" checked={vision.on} onChange={(on) => setVision({ ...vision, on })} />
+            <Geser label="Kontak mata" nilai={`${vision.eye}%`} min={0} max={100} value={vision.eye} disabled={!vision.on} onChange={(eye) => setVision({ ...vision, eye })} />
+            <Geser label="Ketenangan" nilai={vision.composure} min={0} max={100} value={vision.composure} disabled={!vision.on} onChange={(composure) => setVision({ ...vision, composure })} />
+          </div>
+
+          <details className="sm-kartu sm-log o6 kk-card frost" style={{ '--i': 5 }} open>
+            <summary><h2><svg viewBox="0 0 380 380" className="sm-bentuk a3" aria-hidden="true"><path className="m3" d={SH.pentagon} style={{ animationDelay: '-9s' }} /></svg>Log<span className="sm-jumlah">{logs.length}</span></h2>
+              <Ikon size={18}><path d="m6 9 6 6 6-6" /></Ikon></summary>
+            <ul>
+              {logs.length ? logs.map((l) => <li key={l.id}><time>{l.t}</time><span>{l.s}</span></li>) : <li className="sm-kosong">Belum ada kejadian.</li>}
+            </ul>
+          </details>
+          <p className="sm-ket sm-catatan o7">Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.</p>
+        </section>
+      </main>
+      <footer className="kk-footer">© alba membantai</footer>
+      <Motion />
+    </div>
   );
 }

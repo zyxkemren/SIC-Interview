@@ -6,7 +6,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../r/[id]/parts';
-import { Count, Motion } from '../r/[id]/ui';
+import { Count, Motion, ScrollFade } from '../r/[id]/ui';
+import { QR_DOTS } from '@/lib/ui/layar';
 import { SH } from '@/lib/ui/shapes';
 import '../r/result.css';
 import '../home.css';
@@ -15,7 +16,7 @@ import './sim.css';
 const SPEECH_LEVEL = 0.02; // ambang RMS (0–1) dianggap bicara; naikkan kalau ruangan bising
 const NO_SPEECH_MS = 12000; // tidak bicara sama sekali selama ini → kirim kosong
 const MAX_ANSWER_MS = 120000;
-const BAR = 32; // jumlah batang gelombang di layar cermin
+const BAR = 40; // jumlah batang gelombang di layar cermin
 
 const kurang = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tinggi = (rms) => Math.min(1, Math.sqrt(rms * 14)); // RMS mic → 0..1 untuk tampilan
@@ -69,24 +70,54 @@ function Wanca({ keadaan, level = 0 }) {
   );
 }
 
-/* ---------- layar di dalam cermin: meniru tampilan ESP32 ---------- */
-function Layar({ keadaan, question, gelombang, detik, result }) {
+/* ---------- layar kaca: sama dengan tampilan di alat (kelas ly-* dari halaman utama) ---------- */
+function Layar({ keadaan, say, question, gelombang, detik, result, lirik }) {
+  // sesi selesai: skor dulu, lalu QR untuk membuka hasil (seperti di alat)
+  const [qr, setQr] = useState(false);
+  useEffect(() => {
+    setQr(false);
+    if (keadaan !== 'selesai' || !result) return;
+    const t = setTimeout(() => setQr(true), 5000);
+    return () => clearTimeout(t);
+  }, [keadaan, result]);
+  const no = question?.index;
+  const layar = keadaan === 'dengar' || keadaan === 'proses' ? 'dengar' : keadaan === 'selesai' && result ? (qr ? 'qr' : 'skor') : 'tanya';
   return (
-    <div className="sm-ly" key={keadaan} data-k={keadaan}>
-      <div className="sm-ly-atas">
-        <span className="sm-ly-titik" />
-        <b>{{ siap: 'Siap', bicara: 'Wanca bertanya', dengar: 'Mendengarkan', proses: 'Berpikir', selesai: 'Sesi selesai', error: 'Ada kendala' }[keadaan]}</b>
-        {question && keadaan !== 'selesai' ? <span className="sm-ly-no">{question.final ? 'Penutup' : `#${question.index}`}</span> : <span />}
-      </div>
-      {keadaan === 'dengar' ? (
-        <div className="sm-ly-dengar">
-          <b>{`${Math.floor(detik / 60)}:${String(detik % 60).padStart(2, '0')}`}</b>
-          <div className="sm-ly-gel">{gelombang.map((h, i) => <i key={i} style={{ '--h': h.toFixed(3) }} />)}</div>
+    <div className="ly" key={layar === 'tanya' ? `t${say}` : layar}>
+      {layar === 'tanya' && (
+        <div className="ly-tanya">
+          <div className="ly-atas">
+            {no ? Array.from({ length: Math.min(no, 6) }, (_, i) => <i key={i} className={i === Math.min(no, 6) - 1 ? 'kini' : ''} />) : <i />}
+            {no ? <b>{question.final ? 'Akhir' : no}</b> : null}
+          </div>
+          <p className={say.length > 120 ? 'panjang' : ''}>{say.split(' ').map((k, i) => <span key={i} style={{ '--i': Math.min(i, 40) }}>{k} </span>)}</p>
         </div>
-      ) : keadaan === 'selesai' && result ? (
-        <div className="sm-ly-skor"><span>Skor akhir</span><Count to={result.score} className="sm-ly-angka" /><small>Scan QR di alat untuk lihat hasilnya</small></div>
-      ) : (
-        <div className="sm-ly-maskot"><Wanca keadaan={keadaan} /></div>
+      )}
+      {layar === 'dengar' && (
+        <div className="ly-dengar" data-proses={keadaan === 'proses' || undefined}>
+          <b>{keadaan === 'proses' ? 'Memproses…' : `${Math.floor(detik / 60)}:${String(detik % 60).padStart(2, '0')}`}</b>
+          <div className="ly-gelombang">{gelombang.map((h, i) => <i key={i} style={{ height: `${(1.46 + h * 22).toFixed(2)}cqw` }} />)}</div>
+          {lirik && keadaan === 'dengar' && (
+            <span className="ly-pil">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+              Coba lihat ke kamera
+            </span>
+          )}
+        </div>
+      )}
+      {layar === 'skor' && (
+        <div className="ly-skor sm-skor"><div><span>Skor akhir</span><Count to={result.score} className="ly-angka" /></div></div>
+      )}
+      {layar === 'qr' && (
+        <div className="ly-qr">
+          <svg viewBox="0 0 210 210">
+            <path d={QR_DOTS} />
+            {[[5, 5], [145, 5], [5, 145]].map(([x, y]) => (
+              <g key={`${x}-${y}`}><rect x={x} y={y} width="60" height="60" rx="17" fill="none" stroke="currentColor" strokeWidth="10" /><rect x={x + 16} y={y + 16} width="28" height="28" rx="9" /></g>
+            ))}
+          </svg>
+          <div><b>Sesi selesai</b><span>Scan untuk lihat hasilmu</span></div>
+        </div>
       )}
     </div>
   );
@@ -370,29 +401,21 @@ export default function Sim() {
   const tahapKe = TAHAP.findIndex(([p]) => p === phase);
 
   return (
-    <div className="kk hm sm" data-k={keadaan}>
+    <div className="kk hm sm kk-result" data-k={keadaan}>
       <div className="kk-bg" aria-hidden="true" />
       <header className="kk-header hm-header frost" style={{ '--i': 0 }}>
         <Brand />
         <span className="sm-pil"><span className="sm-pil-titik" />Simulator cermin</span>
       </header>
 
-      <main className="sm-grid">
-        {/* ---------- kiri: cermin dan percakapan ---------- */}
-        <section className="sm-kiri" aria-label="Cermin">
-          <div className="sm-alat o1 frost" style={{ '--i': 1 }}>
-            <div className="sm-bingkai">
-              <span className="sm-kamera" />
-              <div className="sm-kaca">
-                <span className="kc-warna" /><span className="kc-sorot" />
-                <svg className="kc-orang sm-orang" viewBox="0 0 200 200" aria-hidden="true"><ellipse cx="100" cy="86" rx="33" ry="40" /><path d="M10 204 C 14 150 54 132 100 132 C 146 132 186 150 190 204 Z" /></svg>
-                <span className="kc-kilau sm-kilau" />
-                <span className="kc-butir" /><span className="kc-tepi" />
-                <div className="sm-layar" role="status" aria-live="polite">
-                  <Layar keadaan={keadaan} question={question} gelombang={gelombang} detik={detik} result={result} />
-                </div>
-              </div>
-              <span className="sm-led" data-on={listening || undefined} style={{ '--lv': lv.toFixed(3) }} />
+      <main className="kk-cols sm-cols">
+        {/* kiri: diam, tidak ikut di-scroll */}
+        <section className="kk-left sm-kiri" aria-label="Layar cermin dan percakapan">
+          <div className="hm-layar sm-kaca o1 frost" style={{ '--i': 1 }} role="status" aria-live="polite">
+            <span className="kc-warna" /><span className="kc-sorot" /><span className="kc-kilau sm-kilau" />
+            <span className="kc-butir" /><span className="kc-tepi" />
+            <div className="kc-isi">
+              <Layar keadaan={keadaan} say={say} question={question} gelombang={gelombang} detik={detik} result={result} lirik={vision.on && vision.eye < 60} />
             </div>
           </div>
 
@@ -402,21 +425,23 @@ export default function Sim() {
                 <li key={p} data-aktif={i === tahapKe || undefined} data-lewat={(tahapKe > i) || undefined}><i />{nama}</li>
               ))}
             </ol>
-            <div className="sm-pesan wanca">
-              <span className="sm-avatar"><Wanca keadaan={keadaan === 'dengar' ? 'siap' : keadaan} /></span>
-              <div>
-                <small>Wanca{question && phase !== 'done' ? ` · ${question.final ? 'pertanyaan penutup' : `pertanyaan ${question.index}`}` : ''}</small>
-                <Kalimat teks={say} />
-              </div>
-            </div>
-            {(caption || listening) && (
-              <div className="sm-pesan kamu">
+            <div className="sm-pesan-isi">
+              <div className="sm-pesan wanca">
+                <span className="sm-avatar"><Wanca keadaan={keadaan === 'dengar' ? 'siap' : keadaan} /></span>
                 <div>
-                  <small>Kamu</small>
-                  {caption ? <Kalimat teks={`“${caption}”`} /> : <p className="sm-kalimat sm-titik"><i /><i /><i /></p>}
+                  <small>Wanca{question && phase !== 'done' ? ` · ${question.final ? 'pertanyaan penutup' : `pertanyaan ${question.index}`}` : ''}</small>
+                  <Kalimat teks={say} />
                 </div>
               </div>
-            )}
+              {(caption || listening) && (
+                <div className="sm-pesan kamu">
+                  <div>
+                    <small>Kamu</small>
+                    {caption ? <Kalimat teks={`“${caption}”`} /> : <p className="sm-kalimat sm-titik"><i /><i /><i /></p>}
+                  </div>
+                </div>
+              )}
+            </div>
             {result && (
               <div className="sm-hasil">
                 <div><small>Skor akhir</small><Count to={result.score} className="sm-hasil-angka" /></div>
@@ -429,8 +454,8 @@ export default function Sim() {
           </div>
         </section>
 
-        {/* ---------- kanan: kontrol ---------- */}
-        <section className="sm-kanan" aria-label="Kontrol simulator">
+        {/* kanan: kontrol, yang di-scroll hanya bagian ini */}
+        <ScrollFade>
           <div className="sm-kartu o2 kk-card frost" style={{ '--i': 2 }}>
             <h2><svg viewBox="0 0 380 380" className="sm-bentuk a0" aria-hidden="true"><path className="m3" d={SH.cookie9} /></svg>Sesi</h2>
             <label className="sm-isian">
@@ -470,7 +495,7 @@ export default function Sim() {
 
           <div className="sm-kartu o5 kk-card frost" style={{ '--i': 4 }}>
             <h2><svg viewBox="0 0 380 380" className="sm-bentuk a2" aria-hidden="true"><path className="m3" d={SH.gem} style={{ animationDelay: '-6s' }} /></svg>Kamera palsu</h2>
-            <p className="sm-ket">Data seolah dari ESP32-CAM, dikirim bersama tiap jawaban.</p>
+            <p className="sm-ket">Data seolah dari ESP32-CAM, dikirim bersama tiap jawaban. Kontak mata di bawah 60% memunculkan pesan “Coba lihat ke kamera” di layar.</p>
             <Saklar label="Kirim data kamera" checked={vision.on} onChange={(on) => setVision({ ...vision, on })} />
             <Geser label="Kontak mata" nilai={`${vision.eye}%`} min={0} max={100} value={vision.eye} disabled={!vision.on} onChange={(eye) => setVision({ ...vision, eye })} />
             <Geser label="Ketenangan" nilai={vision.composure} min={0} max={100} value={vision.composure} disabled={!vision.on} onChange={(composure) => setVision({ ...vision, composure })} />
@@ -484,9 +509,9 @@ export default function Sim() {
             </ul>
           </details>
           <p className="sm-ket sm-catatan o7">Pakai headset supaya suara Wanca tidak ikut terekam. Log menampilkan jeda dari kamu selesai bicara sampai pertanyaan berikutnya terdengar.</p>
-        </section>
+          <footer className="kk-footer o8">© alba membantai</footer>
+        </ScrollFade>
       </main>
-      <footer className="kk-footer">© alba membantai</footer>
       <Motion />
     </div>
   );

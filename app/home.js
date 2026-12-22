@@ -385,6 +385,10 @@ function useKarakter(akar) {
       arah: i % 2 ? 1 : -1, gantiArah: 0, cx: 0, cy: 0, intip: 0, intipLagi: 0,
       kaget: 0, mood: '',
     }));
+    // maskot 404 diam di posisinya selama halaman membuka, baru mulai celingukan sesudahnya
+    const mulai = performance.now();
+    const TENANG = 1800;
+    for (const m of muka) if (m.sifat === 'cari') m.gantiArah = mulai + TENANG;
 
     const kaget = (e) => {
       const m = muka.find((k) => k.svg === e.currentTarget);
@@ -431,7 +435,7 @@ function useKarakter(akar) {
           }
         } else if (m.sifat === 'cari') {
           // tersesat (halaman 404): celingukan ke segala arah, lega begitu ada yang datang
-          if (aktif) { tx = nx * 54; ty = ny * 46; } else {
+          if (t - mulai < TENANG) { tx = 0; ty = 0; condong = 0; } else if (aktif) { tx = nx * 54; ty = ny * 46; } else {
             if (t > m.gantiArah) { m.gantiArah = t + acak(500, 1500); m.cx = acak(-56, 56); m.cy = acak(-40, 44); }
             tx = m.cx;
             ty = m.cy;
@@ -456,7 +460,7 @@ function useKarakter(akar) {
         }
         const tutup = t < m.kedip && t >= m.kaget;
 
-        const cepat = 1 - Math.exp(-dt * 13);
+        const cepat = 1 - Math.exp(-dt * (m.sifat === 'cari' && !aktif ? 6 : 13));
         const pelan = 1 - Math.exp(-dt * 6);
         m.x = lerp(m.x, tx, cepat);
         m.y = lerp(m.y, ty, cepat);

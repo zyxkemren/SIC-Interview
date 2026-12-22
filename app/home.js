@@ -160,7 +160,7 @@ export function Senter({ className = '', children }) {
 
 /* ---------- isi layar cermin ---------- */
 
-const TANYA = 'Ceritakan saat kamu harus merapikan data yang berantakan. Apa langkah pertamamu?'.split(' ');
+const TANYA = 'Apa yang kamu lakukan kalau beda pendapat dengan rekan kerja?'.split(' ');
 
 function Baris({ nama, nilai, isi }) {
   return (
